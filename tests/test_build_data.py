@@ -27,6 +27,20 @@ def test_no_english_leak_in_json(tmp_path):
     assert "ayah_en" not in raw_verses
 
 
+def test_verses_have_aligned_imlai_word_array_awp(tmp_path):
+    outputs = build_all(Path("data/raw"), tmp_path)
+    verses = json.loads(outputs["verses"].read_text(encoding="utf-8"))
+    for v in verses:
+        assert "awp" in v
+        assert len(v["awp"]) == len(v["aw"])
+        assert all(bool(tok) for tok in v["awp"])
+    v2_2 = next(v for v in verses if v["s"] == 2 and v["a"] == 2)
+    assert v2_2["awp"][1] == "الكتاب"
+    v2_153 = next(v for v in verses if v["s"] == 2 and v["a"] == 153)
+    assert v2_153["awp"][0] == "يا ايها"
+    assert v2_153["awp"][-1] == "الصابرين"
+
+
 def test_miracles_three_layer_invariants(tmp_path):
     outputs = build_all(Path("data/raw"), tmp_path)
     verses = json.loads(outputs["verses"].read_text(encoding="utf-8"))

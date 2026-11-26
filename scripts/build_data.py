@@ -12,7 +12,12 @@ from typing import Any
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.corpus_io import QAC_FILENAME, load_raw_corpus
+from scripts.corpus_io import (
+    QAC_FILENAME,
+    load_raw_corpus,
+    normalize_arabic,
+    split_uthmani_words,
+)
 from scripts.miracles_catalog import evaluate_miracle_studies
 from scripts.qac_parser import (
     align_uthmani_indices,
@@ -68,6 +73,71 @@ ATTRIBUTIONS = [
         "license": "GNU GPL-3.0",
     },
 ]
+
+
+def _skeleton(word: str) -> str:
+    return (
+        normalize_arabic(word)
+        .replace("ا", "")
+        .replace("ء", "")
+        .replace("ئ", "")
+        .replace("ؤ", "")
+        .replace("و", "")
+        .replace("ي", "")
+    )
+
+
+def _align_simple_to_uthmani(ar_simple: str, ar_words: list[str]) -> list[str]:
+    """Align normalized Imla'i words to Uthmani `ar_words` indices (1:1, 2:1, or 1:2)."""
+    sw = split_uthmani_words(ar_simple)
+    sw_n = [normalize_arabic(w) for w in sw]
+    n, m = len(sw_n), len(ar_words)
+    if n == m:
+        return sw_n
+
+    uw_n = [normalize_arabic(w) for w in ar_words]
+    sw_k = [_skeleton(w) for w in sw]
+    uw_k = [_skeleton(w) for w in ar_words]
+    inf = 10**9
+    dp = [[inf] * (m + 1) for _ in range(n + 1)]
+    back: list[list[tuple[int, int] | None]] = [[None] * (m + 1) for _ in range(n + 1)]
+    dp[0][0] = 0
+
+    for i in range(n + 1):
+        for j in range(m + 1):
+            cur = dp[i][j]
+            if cur >= inf:
+                continue
+            if i < n and j < m:
+                cost = 0 if sw_n[i] == uw_n[j] else (1 if sw_k[i] == uw_k[j] else 5)
+                if cur + cost < dp[i + 1][j + 1]:
+                    dp[i + 1][j + 1] = cur + cost
+                    back[i + 1][j + 1] = (i, j)
+            if i + 2 <= n and j < m:
+                cost = 1 if (sw_k[i] + sw_k[i + 1]) == uw_k[j] else 7
+                if cur + cost < dp[i + 2][j + 1]:
+                    dp[i + 2][j + 1] = cur + cost
+                    back[i + 2][j + 1] = (i, j)
+            if i < n and j + 2 <= m:
+                cost = 1 if sw_k[i] == (uw_k[j] + uw_k[j + 1]) else 7
+                if cur + cost < dp[i + 1][j + 2]:
+                    dp[i + 1][j + 2] = cur + cost
+                    back[i + 1][j + 2] = (i, j)
+
+    if dp[n][m] >= inf:
+        raise ValueError(f"Failed to align Imla'i ({n}) to Uthmani ({m}) words")
+
+    out = [""] * m
+    i, j = n, m
+    while i > 0 or j > 0:
+        prev = back[i][j]
+        assert prev is not None
+        pi, pj = prev
+        joined = " ".join(sw_n[pi:i])
+        for jj in range(pj, j):
+            out[jj] = joined
+        i, j = pi, pj
+    return out
 
 
 def _write_json(path: Path, payload: Any) -> Path:
@@ -229,6 +299,7 @@ def build_all(raw_dir: Path, out_dir: Path) -> dict[str, Path]:
                 "r": "M" if v["revelation"] == "Meccan" else "D",
                 "ar": v["ar"],
                 "aw": v["ar_words"],
+                "awp": _align_simple_to_uthmani(v["ar_simple"], v["ar_words"]),
                 "ap": v["ar_plain"],
                 "id": v["id_text"],
                 "tp": v["topics"],

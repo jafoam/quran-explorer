@@ -19,6 +19,13 @@ def test_buckwalter_conversions():
     assert buckwalter_to_latin("Ewn") == "awn"
 
 
+def test_buckwalter_latin_handles_alif_waslah():
+    assert buckwalter_to_latin("{ll~ah") == "allah"
+    assert buckwalter_to_latin("{bon") == "ibn"
+    assert buckwalter_to_latin("{som") == "ism"
+    assert buckwalter_to_latin("{sotaEiynu").startswith("ist")
+
+
 def test_qac_reference_counts():
     by_ayah = parse_qac_morphology(Path("data/raw/quranic-corpus-morphology-0.4.txt"))
     all_words = [w for ws in by_ayah.values() for w in ws]

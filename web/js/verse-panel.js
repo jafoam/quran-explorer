@@ -2,6 +2,8 @@
  * Reusable auditable verse card renderer with exact Uthmani word-index highlighting.
  */
 
+const ARABIC_LETTER_RE = /[\u0621-\u064A\u0671]/;
+
 export function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -10,24 +12,41 @@ export function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-function highlightIndonesianText(text, query) {
-  const safe = escapeHtml(text);
+export function highlightIndonesianText(text, query) {
+  const raw = String(text ?? "");
   const q = (query || "").trim();
-  if (!q || /[\u0600-\u06FF]/.test(q) || q.length < 2) return safe;
+  if (!q || /[\u0600-\u06FF]/.test(q) || q.length < 2) return escapeHtml(raw);
   const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return safe.replace(new RegExp(`(${escapedQ})`, "gi"), "<mark>$1</mark>");
+  const re = new RegExp(escapedQ, "gi");
+  let out = "";
+  let last = 0;
+  for (const m of raw.matchAll(re)) {
+    const start = m.index ?? 0;
+    out += escapeHtml(raw.slice(last, start));
+    out += `<mark>${escapeHtml(m[0])}</mark>`;
+    last = start + m[0].length;
+  }
+  out += escapeHtml(raw.slice(last));
+  return out;
 }
 
-function renderArabicWords(words, primarySet, secondarySet) {
-  return words
-    .map((word, idx) => {
+export function renderArabicWords(arText, primarySet, secondarySet) {
+  const tokens = String(arText ?? "").trim().split(/\s+/);
+  let wordIdx = 0;
+  return tokens
+    .map((tok) => {
+      const safeTok = escapeHtml(tok);
+      if (!ARABIC_LETTER_RE.test(tok)) {
+        // Standalone Quranic waqf / sajdah / rub-el-hizb mark: render verbatim without advancing wordIdx
+        return safeTok;
+      }
+      const idx = wordIdx++;
       const p = primarySet && primarySet.has(idx);
       const s = secondarySet && secondarySet.has(idx);
-      const safeWord = escapeHtml(word);
-      if (p && s) return `<span class="word-tok hl-both">${safeWord}</span>`;
-      if (p) return `<span class="word-tok hl-primary">${safeWord}</span>`;
-      if (s) return `<span class="word-tok hl-secondary">${safeWord}</span>`;
-      return safeWord;
+      if (p && s) return `<span class="word-tok hl-both">${safeTok}</span>`;
+      if (p) return `<span class="word-tok hl-primary">${safeTok}</span>`;
+      if (s) return `<span class="word-tok hl-secondary">${safeTok}</span>`;
+      return safeTok;
     })
     .join(" ");
 }
@@ -118,7 +137,7 @@ export function renderVerseList(containerEl, opts) {
           </div>
         </div>
         ${reasonHtml}
-        <p class="ar-text" dir="rtl" lang="ar">${renderArabicWords(v.aw, primarySet, secondarySet)}</p>
+        <p class="ar-text" dir="rtl" lang="ar">${renderArabicWords(v.ar || v.aw.join(" "), primarySet, secondarySet)}</p>
         <p class="id-text">${highlightIndonesianText(v.id, textHighlight)}</p>
         ${topicsHtml}
       `;

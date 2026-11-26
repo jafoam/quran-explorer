@@ -69,6 +69,20 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
     compareSlice: "shared", // "shared" | "a" | "b"
   };
 
+  // Single delegated outside-click listener to close comparator dropdowns without leaking on re-render
+  document.addEventListener("click", (ev) => {
+    for (const [inpSel, menuSel] of [
+      ["#cmp-input-a", "#cmp-menu-a"],
+      ["#cmp-input-b", "#cmp-menu-b"],
+    ]) {
+      const inp = containerEl.querySelector(inpSel);
+      const menu = containerEl.querySelector(menuSel);
+      if (menu && !menu.hidden && !menu.contains(ev.target) && (!inp || !inp.contains(ev.target))) {
+        menu.hidden = true;
+      }
+    }
+  });
+
   function defaultAuditLayer(study, termIdx) {
     const term = study.terms[termIdx] || study.terms[0];
     if (!term) return "lemma";
@@ -479,6 +493,11 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
         }
         const matches = findLexiconMatches(state.lexicon, q, local.compareMode, 8);
         menu.innerHTML = "";
+        if (matches.length === 0) {
+          menu.innerHTML = `<div class="ac-item"><span class="ac-meta">Tidak ditemukan di kamus ${local.compareMode === "lemma" ? "lemma" : "akar"}.</span></div>`;
+          menu.hidden = false;
+          return;
+        }
         for (const m of matches) {
           const item = document.createElement("button");
           item.type = "button";
@@ -490,7 +509,7 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
           });
           menu.appendChild(item);
         }
-        menu.hidden = matches.length === 0;
+        menu.hidden = false;
       });
     }
 

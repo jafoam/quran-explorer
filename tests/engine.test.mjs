@@ -10,6 +10,10 @@ import {
   buildConcordance,
   buildSurahDistribution,
 } from "../web/js/engine.js";
+import {
+  highlightIndonesianText,
+  renderArabicWords,
+} from "../web/js/verse-panel.js";
 
 const meta = JSON.parse(fs.readFileSync("web/data/meta.json", "utf8"));
 const lexicon = JSON.parse(fs.readFileSync("web/data/lexicon.json", "utf8"));
@@ -84,4 +88,43 @@ test("concordance handles multi-word Uthmani span on 37:130", () => {
   assert.equal(rows.length, 1);
   assert.ok(rows[0].match.includes("يَاسِينَ"));
   assert.ok(rows[0].before.includes("سَلَٰمٌ"));
+});
+
+test("Arabic search highlights Imla'i-vs-Uthmani words and populates KWIC spans", () => {
+  for (const [query, minExpected] of [
+    ["الصَّابِرِينَ", 14],
+    ["الكتاب", 160],
+    ["يا أيها", 140],
+  ]) {
+    const res = searchVerses(verses, lexicon, { query });
+    assert.ok(
+      res.verseIds.length >= minExpected,
+      `expected >=${minExpected} verses for ${query}, got ${res.verseIds.length}`
+    );
+    assert.equal(
+      res.matchSpansByVerse.size,
+      res.verseIds.length,
+      `every matched verse for ${query} must have Arabic highlight spans`
+    );
+    const firstVerse = verses.find((v) => v.i === res.verseIds[0]);
+    const kwic = buildConcordance(firstVerse, res.matchSpansByVerse.get(firstVerse.i), 4);
+    assert.ok(kwic.length >= 1, `concordance must produce rows for ${query}`);
+  }
+});
+
+test("findLexiconMatches resolves 'allah' in lemma mode", () => {
+  const hits = findLexiconMatches(lexicon, "allah", "lemma", 5);
+  assert.ok(hits.some((e) => e.bw === "{ll~ah"));
+});
+
+test("renderArabicWords preserves waqf marks while aligning highlight indices", () => {
+  const html = renderArabicWords("ذَٰلِكَ ٱلْكِتَٰبُ لَا رَيْبَ ۛ فِيهِ ۛ هُدًى", new Set([1]), null);
+  assert.ok(html.includes("ۛ"), "waqf mu'anaqah marks must be preserved");
+  assert.ok(html.includes('<span class="word-tok hl-primary">ٱلْكِتَٰبُ</span>'));
+});
+
+test("highlightIndonesianText does not corrupt HTML entities when searching 'quot'", () => {
+  const html = highlightIndonesianText('Dia berkata: "sabar"', "quot");
+  assert.ok(!html.includes("<mark>quot</mark>"));
+  assert.equal(html, "Dia berkata: &quot;sabar&quot;");
 });

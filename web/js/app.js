@@ -223,11 +223,13 @@ function refreshNetwork() {
     selectedKey: net.selection ? (net.selection.type === "node" ? net.selection.data.id : net.selection.data.key) : null,
     onSelectNode(node) {
       net.selection = { type: "node", data: node };
-      refreshNetwork();
+      net.graphControls?.setSelection("node", node.id);
+      renderNetworkInspector();
     },
     onSelectEdge(edge) {
       net.selection = { type: "edge", data: edge };
-      refreshNetwork();
+      net.graphControls?.setSelection("edge", edge.key);
+      renderNetworkInspector();
     },
   });
 
@@ -278,9 +280,13 @@ function setupNetworkControls() {
       document.querySelectorAll("[data-net-mode]").forEach((b) => {
         b.classList.toggle("is-active", b.dataset.netMode === nextMode);
       });
-      // Switch to a valid default term for the new mode if current targets don't carry over
-      const fallback = state.meta.presets.find((p) => p.mode === nextMode);
+      // Switch to matching preset for the new mode and sync preset active highlight
+      const fallbackIdx = state.meta.presets.findIndex((p) => p.mode === nextMode);
+      const fallback = fallbackIdx >= 0 ? state.meta.presets[fallbackIdx] : null;
       state.network.targetIds = fallback ? [...fallback.ids] : [0];
+      presetsWrap.querySelectorAll(".btn").forEach((b, idx) => {
+        b.classList.toggle("is-active", idx === fallbackIdx);
+      });
       state.network.selection = null;
       refreshNetwork();
     });

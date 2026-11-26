@@ -398,30 +398,40 @@ export function searchVerses(verses, lexicon, opts = {}) {
           }
         }
       }
+      const awp = v.awp || v.aw.map((w) => normalizeArabic(w));
       if (qNormAr.includes(" ")) {
-        if (v.ap.includes(qNormAr)) {
-          const qWords = qNormAr.split(" ");
-          const normWords = v.aw.map((w) => normalizeArabic(w));
-          for (let idx = 0; idx <= normWords.length - qWords.length; idx++) {
-            let ok = true;
-            for (let k = 0; k < qWords.length; k++) {
-              if (!normWords[idx + k].includes(qWords[k])) {
-                ok = false;
-                break;
-              }
-            }
-            if (ok) {
-              for (let k = 0; k < qWords.length; k++) spans.add(idx + k);
+        const qWords = qNormAr.split(" ");
+        // Flatten compound Imla'i slots (e.g. 'يا ايها' at Uthmani index 0) preserving Uthmani indices
+        const flat = [];
+        for (let wi = 0; wi < awp.length; wi++) {
+          for (const part of awp[wi].split(" ")) {
+            if (part) flat.push({ w: part, wi });
+          }
+        }
+        for (let idx = 0; idx <= flat.length - qWords.length; idx++) {
+          let ok = true;
+          for (let k = 0; k < qWords.length; k++) {
+            const candidate = flat[idx + k].w;
+            const target = qWords[k];
+            const mid = k > 0 && k < qWords.length - 1;
+            if (mid ? candidate !== target : !candidate.includes(target)) {
+              ok = false;
+              break;
             }
           }
+          if (ok) {
+            for (let k = 0; k < qWords.length; k++) spans.add(flat[idx + k].wi);
+          }
+        }
+        if (spans.size > 0 || v.ap.includes(qNormAr)) {
           verseIds.push(v.i);
           if (spans.size > 0) {
             matchSpansByVerse.set(v.i, Array.from(spans).sort((a, b) => a - b));
           }
         }
       } else {
-        for (let wi = 0; wi < v.aw.length; wi++) {
-          if (normalizeArabic(v.aw[wi]).includes(qNormAr)) {
+        for (let wi = 0; wi < awp.length; wi++) {
+          if (awp[wi].includes(qNormAr) || normalizeArabic(v.aw[wi]).includes(qNormAr)) {
             spans.add(wi);
           }
         }

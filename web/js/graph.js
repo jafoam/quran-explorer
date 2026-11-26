@@ -181,7 +181,7 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
     });
 
     edgesLayer.appendChild(g);
-    edgeEls.push({ edge: e, hit, line, badgeBg, label });
+    edgeEls.push({ edge: e, g, hit, line, badgeBg, label });
   }
 
   const nodeEls = [];
@@ -353,6 +353,14 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
       tx = 0;
       ty = 0;
       applyTransform();
+    },
+    setSelection(type, key) {
+      for (const { node, g } of nodeEls) {
+        g.classList.toggle("is-selected", type === "node" && key === node.id);
+      }
+      for (const { edge, g } of edgeEls) {
+        g.classList.toggle("is-selected", type === "edge" && key === edge.key);
+      }
     },
   };
 }

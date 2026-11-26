@@ -130,7 +130,15 @@ def buckwalter_to_arabic(bw: str) -> str:
 
 def buckwalter_to_latin(bw: str) -> str:
     """Convert QAC Buckwalter string to ASCII-friendly Latin search transliteration."""
-    out = "".join(_BW_TO_LATIN.get(ch, "") for ch in bw).lower()
+    chars: list[str] = []
+    for idx, ch in enumerate(bw):
+        if ch == "{":
+            # Alif waslah: 'a' before definite/divine 'l' (e.g. {ll~ah -> allah), 'i' otherwise ({bon -> ibn)
+            nxt = bw[idx + 1] if idx + 1 < len(bw) else ""
+            chars.append("a" if nxt == "l" else "i")
+        else:
+            chars.append(_BW_TO_LATIN.get(ch, ""))
+    out = "".join(chars).lower()
     return _REPEAT_VOWEL_RE.sub(r"\1", out)
 
 
