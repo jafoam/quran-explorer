@@ -6,6 +6,7 @@ import {
   buildCooccurrenceGraph,
   findLexiconMatches,
   getVerseHighlightSpans,
+  inferIndonesianGlossesForTerm,
   suggestTermsFromIndonesian,
 } from "./engine.js";
 import { renderGraph } from "./graph.js";
@@ -31,6 +32,7 @@ const state = {
     revelation: "all",
     topicId: null,
     hideUltraCommon: true,
+    interactiveMove: false,
     graphData: null,
     selection: null, // { type: "node" | "edge", data }
     graphControls: null,
@@ -145,6 +147,7 @@ function renderNetworkInspector() {
     }
 
     const hl = getVerseHighlightSpans(state.versesById, n.verseIds, n.id, mode);
+    const idGloss = inferIndonesianGlossesForTerm(state.verses, state.lexicon, n.id, mode);
     renderVerseList(versesBox, {
       versesById: state.versesById,
       verseIds: n.verseIds,
@@ -153,6 +156,7 @@ function renderNetworkInspector() {
       title: `Ayat memuat ${n.ar}`,
       subtitle: `${n.verseIds.length} ayat`,
       highlightMap: hl,
+      textHighlight: idGloss,
     });
     return;
   }
@@ -180,6 +184,8 @@ function renderNetworkInspector() {
 
     const hlA = getVerseHighlightSpans(state.versesById, e.verseIds, e.source, mode);
     const hlB = getVerseHighlightSpans(state.versesById, e.verseIds, e.target, mode);
+    const idGlossA = inferIndonesianGlossesForTerm(state.verses, state.lexicon, e.source, mode);
+    const idGlossB = inferIndonesianGlossesForTerm(state.verses, state.lexicon, e.target, mode);
     renderVerseList(versesBox, {
       versesById: state.versesById,
       verseIds: e.verseIds,
@@ -189,6 +195,8 @@ function renderNetworkInspector() {
       subtitle: `${e.verseIds.length} ayat`,
       highlightMap: hlA,
       secondaryHighlightMap: hlB,
+      textHighlight: idGlossA,
+      secondaryTextHighlight: idGlossB,
     });
   }
 }
@@ -229,6 +237,7 @@ function refreshNetwork() {
   net.graphControls = renderGraph(svgEl, graphData, {
     selectedType: net.selection?.type || null,
     selectedKey: net.selection ? (net.selection.type === "node" ? net.selection.data.id : net.selection.data.key) : null,
+    interactiveMove: net.interactiveMove,
     onSelectNode(node) {
       net.selection = { type: "node", data: node };
       net.graphControls?.setSelection("node", node.id);
@@ -338,10 +347,24 @@ function setupNetworkControls() {
     refreshNetwork();
   });
 
-  // Zoom controls
+  // Zoom & scroll-safe drag toggle controls
+  const dragBtn = document.getElementById("btn-toggle-drag");
+  dragBtn.addEventListener("click", () => {
+    state.network.interactiveMove = !state.network.interactiveMove;
+    dragBtn.classList.toggle("is-active", state.network.interactiveMove);
+    dragBtn.setAttribute("aria-pressed", String(state.network.interactiveMove));
+    dragBtn.textContent = state.network.interactiveMove ? "Kunci" : "Geser";
+    state.network.graphControls?.setInteractiveMove(state.network.interactiveMove);
+  });
   document.getElementById("btn-zoom-in").addEventListener("click", () => state.network.graphControls?.zoomIn());
   document.getElementById("btn-zoom-out").addEventListener("click", () => state.network.graphControls?.zoomOut());
   document.getElementById("btn-zoom-reset").addEventListener("click", () => state.network.graphControls?.resetView());
+
+  // Keep filter drawer collapsed on mobile for immediate graph visibility
+  const filterDrawer = document.getElementById("net-filter-drawer");
+  if (filterDrawer && window.innerWidth >= 980) {
+    filterDrawer.open = true;
+  }
 
   // Autocomplete input for adding custom targets
   const searchInput = document.getElementById("net-search");
@@ -387,16 +410,23 @@ function setupNetworkControls() {
       menu.hidden = false;
       return;
     }
-    for (const { entry, hint } of items.slice(0, 10)) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "ac-item";
-      btn.innerHTML = `
-        <span class="ac-ar" dir="rtl" lang="ar">${escapeHtml(entry.ar)}</span>
-        <span class="ac-meta">${escapeHtml(hint)}</span>
+    for (const { entry, hint } of items.slice(0, 8)) {
+      const row = document.createElement("div");
+      row.className = "ac-row";
+      row.innerHTML = `
+        <button type="button" class="ac-main-btn" data-ac-replace="1" title="Jadikan kata pusat utama">
+          <span class="ac-ar" dir="rtl" lang="ar">${escapeHtml(entry.ar)}</span>
+          <span class="ac-meta">${escapeHtml(hint)}</span>
+        </button>
+        <div class="ac-actions">
+          <button type="button" class="btn btn-sm btn-primary" data-ac-replace="1">Ganti</button>
+          <button type="button" class="btn btn-sm" data-ac-add="1" title="Tambahkan bersama kata pusat lain (maks. 4)">+ Tambah</button>
+        </div>
       `;
-      btn.addEventListener("click", () => {
-        if (!state.network.targetIds.includes(entry.id)) {
+      const finishPick = (replaceAll) => {
+        if (replaceAll) {
+          state.network.targetIds = [entry.id];
+        } else if (!state.network.targetIds.includes(entry.id)) {
           if (state.network.targetIds.length >= 4) {
             state.network.targetIds = [...state.network.targetIds.slice(1), entry.id];
           } else {
@@ -408,8 +438,10 @@ function setupNetworkControls() {
         menu.hidden = true;
         state.network.selection = null;
         refreshNetwork();
-      });
-      menu.appendChild(btn);
+      };
+      row.querySelectorAll("[data-ac-replace]").forEach((b) => b.addEventListener("click", () => finishPick(true)));
+      row.querySelector("[data-ac-add]").addEventListener("click", () => finishPick(false));
+      menu.appendChild(row);
     }
     menu.hidden = false;
   }

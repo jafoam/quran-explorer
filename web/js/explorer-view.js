@@ -5,6 +5,7 @@
 import {
   buildConcordance,
   buildSurahDistribution,
+  inferIndonesianGlossesForTerm,
   searchVerses,
   suggestTermsFromIndonesian,
 } from "./engine.js";
@@ -24,59 +25,61 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
   };
 
   containerEl.innerHTML = `
-    <div class="control-bar">
-      <div class="control-row control-row-filters">
-        <div class="field" style="flex:2 1 280px">
-          <label for="exp-query">Cari kata Bahasa Indonesia (mis. kuda, hujan, sabar), kata Arab, atau akar</label>
-          <input id="exp-query" type="search" value="${escapeHtml(local.query)}" placeholder="Ketik kata biasa (kuda, hujan, surga, puasa) atau Arab..." />
+    <div class="control-bar control-bar-compact">
+      <div class="target-toolbar">
+        <div class="target-search-box" style="flex:2 1 280px">
+          <input id="exp-query" type="search" value="${escapeHtml(local.query)}" aria-label="Cari ayat Al-Qur'an" placeholder="Cari kata Indonesia (kuda, hujan, sabar), Arab, atau akar..." />
         </div>
-
-        <div class="field field-compact">
-          <label for="exp-rev">Periode Turun</label>
-          <select id="exp-rev">
-            <option value="all">Semua</option>
-            <option value="M">Makkiyah</option>
-            <option value="D">Madaniyah</option>
-          </select>
-        </div>
-
-        <div class="field field-compact">
-          <label for="exp-juz">Juz</label>
-          <select id="exp-juz">
-            <option value="">Semua Juz (1–30)</option>
-            ${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">Juz ${i + 1}</option>`).join("")}
-          </select>
-        </div>
-
-        <div class="field field-compact">
-          <label for="exp-surah">Surah</label>
-          <select id="exp-surah">
-            <option value="">Semua Surah (1–114)</option>
-            ${state.meta.surahs
-              .map((s) => `<option value="${s.no}">${s.no}. ${escapeHtml(s.name_roman)}</option>`)
-              .join("")}
-          </select>
-        </div>
-
-        <div class="field field-compact">
-          <label for="exp-topic">Topik Ayat</label>
-          <select id="exp-topic">
-            <option value="">Semua Topik (15)</option>
-            ${state.meta.topics
-              .map((t) => `<option value="${t.id}">${escapeHtml(t.name)} (${t.verse_count})</option>`)
-              .join("")}
-          </select>
-        </div>
-      </div>
-
-      <div class="active-targets-row">
-        <span class="active-targets-label">Contoh cepat:</span>
-        <div class="preset-group" id="exp-examples">
+        <div class="preset-group preset-scroll" id="exp-examples">
           ${["kuda", "hujan", "sabar", "bersyukur", "صبر", "تعاون"]
             .map((q) => `<button type="button" class="btn btn-sm" data-exp-sample="${escapeHtml(q)}">${escapeHtml(q)}</button>`)
             .join("")}
         </div>
-        <div id="exp-root-hint" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto"></div>
+      </div>
+
+      <div class="preset-toolbar">
+        <div id="exp-root-hint" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"></div>
+        <details id="exp-filter-drawer" class="filter-drawer">
+          <summary class="btn btn-sm filter-summary">Filter Surah, Juz &amp; Topik</summary>
+          <div class="filter-drawer-body">
+            <div class="field field-compact">
+              <label for="exp-rev">Periode Turun</label>
+              <select id="exp-rev">
+                <option value="all">Semua</option>
+                <option value="M">Makkiyah</option>
+                <option value="D">Madaniyah</option>
+              </select>
+            </div>
+
+            <div class="field field-compact">
+              <label for="exp-juz">Juz</label>
+              <select id="exp-juz">
+                <option value="">Semua Juz (1–30)</option>
+                ${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">Juz ${i + 1}</option>`).join("")}
+              </select>
+            </div>
+
+            <div class="field field-compact">
+              <label for="exp-surah">Surah</label>
+              <select id="exp-surah">
+                <option value="">Semua Surah (1–114)</option>
+                ${state.meta.surahs
+                  .map((s) => `<option value="${s.no}">${s.no}. ${escapeHtml(s.name_roman)}</option>`)
+                  .join("")}
+              </select>
+            </div>
+
+            <div class="field field-compact">
+              <label for="exp-topic">Topik Ayat</label>
+              <select id="exp-topic">
+                <option value="">Semua Topik (15)</option>
+                ${state.meta.topics
+                  .map((t) => `<option value="${t.id}">${escapeHtml(t.name)} (${t.verse_count})</option>`)
+                  .join("")}
+              </select>
+            </div>
+          </div>
+        </details>
       </div>
     </div>
 
@@ -112,6 +115,10 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
   const chartSub = containerEl.querySelector("#exp-chart-sub");
   const surahSvg = containerEl.querySelector("#exp-surah-svg");
   const resultsEl = containerEl.querySelector("#exp-results");
+  const expFilterDrawer = containerEl.querySelector("#exp-filter-drawer");
+  if (expFilterDrawer && window.innerWidth >= 980) {
+    expFilterDrawer.open = true;
+  }
 
   let debounceTimer = null;
 
@@ -335,6 +342,10 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     if (local.viewMode === "concordance") {
       renderConcordanceTable(res.verseIds, res.matchSpansByVerse);
     } else {
+      let idHighlight = res.matchedIndonesianTerms?.length ? res.matchedIndonesianTerms : local.query;
+      if (activeRoot) {
+        idHighlight = inferIndonesianGlossesForTerm(state.verses, state.lexicon, activeRoot.id, "root");
+      }
       renderVerseList(resultsEl, {
         versesById: state.versesById,
         verseIds: res.verseIds,
@@ -343,7 +354,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
         title: local.query.trim() ? `Hasil pencarian "${local.query.trim()}"` : "Daftar Ayat",
         subtitle: `${res.verseIds.length} ayat`,
         highlightMap: res.matchSpansByVerse,
-        textHighlight: res.matchedIndonesianTerms?.length ? res.matchedIndonesianTerms : local.query,
+        textHighlight: idHighlight,
         pageSize: 25,
       });
     }

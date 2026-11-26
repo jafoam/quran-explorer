@@ -48,6 +48,125 @@ function buildIndonesianRegex(terms) {
   );
 }
 
+const ID_STOPWORDS = new Set([
+  "yang", "dan", "di", "ke", "dari", "pada", "untuk", "dengan", "adalah", "itu", "ini",
+  "mereka", "kamu", "kami", "aku", "dia", "nya", "tidak", "tiada", "tak", "bukan", "jangan",
+  "akan", "telah", "sedang", "sudah", "belum", "dapat", "bisa", "harus", "bahwa", "agar",
+  "supaya", "jika", "apabila", "ketika", "karena", "sebab", "maka", "lalu", "kemudian",
+  "atau", "serta", "tetapi", "namun", "padahal", "melainkan", "sedangkan", "kecuali",
+  "sesungguhnya", "sungguh", "sebenarnya", "orang", "para", "bagi", "kepada", "terhadap",
+  "tentang", "antara", "dalam", "atas", "bawah", "oleh", "sebagai", "seperti", "ialah",
+  "yaitu", "yakni", "lagi", "juga", "pula", "pun", "hanya", "saja", "sangat", "amat",
+  "sekali", "lebih", "paling", "semua", "segala", "seluruh", "tiap", "setiap", "suatu",
+  "satu", "ada", "jadi", "menjadi", "lain", "lainnya", "sendiri", "apa", "siapa", "mana",
+  "bagaimana", "mengapa", "wahai", "hai", "engkau", "tuhan", "tuhanmu", "tuhannya", "allah",
+  "itulah", "inilah", "demikian", "tersebut", "berkata", "kata", "katakanlah", "berfirman",
+  "kalian", "seseorang", "sesuatu", "daripada", "hingga", "sampai", "sehingga", "setelah",
+  "sesudah", "sebelum", "selama", "sewaktu", "bila", "kalau", "seandainya", "meskipun",
+  "walaupun", "sebagaimana", "begitu", "begini", "dulu", "dahulu", "nanti", "sekarang",
+]);
+
+const _idDfCache = new WeakMap();
+const _glossCache = new WeakMap();
+
+function getIndonesianWordDf(verses) {
+  let df = _idDfCache.get(verses);
+  if (df) return df;
+  df = new Map();
+  for (const v of verses) {
+    const words = v.id.toLowerCase().match(/[a-z]{3,}/g);
+    if (!words) continue;
+    const uniq = new Set(words);
+    for (const w of uniq) {
+      if (!ID_STOPWORDS.has(w)) {
+        df.set(w, (df.get(w) || 0) + 1);
+      }
+    }
+  }
+  _idDfCache.set(verses, df);
+  return df;
+}
+
+export function inferIndonesianGlossesForTerm(verses, lexicon, termId, mode = "root", maxTerms = 6) {
+  if (termId == null || termId < 0) return [];
+  let cache = _glossCache.get(verses);
+  if (!cache) {
+    cache = new Map();
+    _glossCache.set(verses, cache);
+  }
+  const cacheKey = `${mode}:${termId}:${maxTerms}`;
+  if (cache.has(cacheKey)) return cache.get(cacheKey);
+
+  const { rootById, lemmaById } = getLexiconIndex(lexicon);
+  const entry = (mode === "lemma" ? lemmaById : rootById).get(termId);
+  if (!entry) return [];
+
+  // Explicit glosses for high-frequency divine names excluded from ID_STOPWORDS
+  if (entry.bw === "Alh" || entry.bw === "{ll~ah") {
+    const res = ["allah"];
+    cache.set(cacheKey, res);
+    return res;
+  }
+  if (entry.bw === "rbb" || entry.bw === "rab~") {
+    const res = ["tuhanmu", "tuhannya", "tuhanku", "tuhan"];
+    cache.set(cacheKey, res);
+    return res;
+  }
+
+  const tokenIdx = mode === "lemma" ? 2 : 1;
+  const wordDf = getIndonesianWordDf(verses);
+  const N = verses.length;
+  const cooc = new Map();
+  let M = 0;
+
+  for (const v of verses) {
+    let hasTerm = false;
+    for (const tk of v.tk) {
+      if (tk[tokenIdx] === termId) {
+        hasTerm = true;
+        break;
+      }
+    }
+    if (!hasTerm) continue;
+    M++;
+    const words = v.id.toLowerCase().match(/[a-z]{3,}/g);
+    if (!words) continue;
+    const uniq = new Set(words);
+    for (const w of uniq) {
+      if (!ID_STOPWORDS.has(w)) {
+        cooc.set(w, (cooc.get(w) || 0) + 1);
+      }
+    }
+  }
+
+  if (M === 0) {
+    cache.set(cacheKey, []);
+    return [];
+  }
+
+  const scored = [];
+  for (const [w, c] of cooc.entries()) {
+    if (M >= 4 && c < 2) continue;
+    const dfW = wordDf.get(w) || 1;
+    const pmi = Math.log2((c * N) / (M * dfW));
+    if (pmi <= 1.2) continue;
+    const dice = (2 * c) / (M + dfW);
+    const recall = c / M;
+    const score = dice * pmi * (0.4 + recall);
+    if (score >= 0.08) {
+      scored.push({ w, score });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  const res = scored
+    .slice(0, maxTerms)
+    .map((s) => s.w)
+    .sort((a, b) => b.length - a.length);
+  cache.set(cacheKey, res);
+  return res;
+}
+
 const _lexCache = new WeakMap();
 
 function getLexiconIndex(lexicon) {

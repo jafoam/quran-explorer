@@ -15,13 +15,21 @@ function el(tag, attrs = {}) {
 }
 
 export function renderGraph(svgEl, graphData, handlers = {}) {
-  const { onSelectNode, onSelectEdge, selectedType = null, selectedKey = null } = handlers;
+  const {
+    onSelectNode,
+    onSelectEdge,
+    selectedType = null,
+    selectedKey = null,
+    interactiveMove = false,
+  } = handlers;
   const width = 760;
   const height = 520;
   const cx = width / 2;
   const cy = height / 2;
+  let moveEnabled = Boolean(interactiveMove);
 
   svgEl.innerHTML = "";
+  svgEl.classList.toggle("is-interactive-move", moveEnabled);
 
   if (!graphData || graphData.nodes.length === 0) {
     const txt = el("text", {
@@ -31,9 +39,9 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
       fill: "#57534e",
       "font-size": 14,
     });
-    txt.textContent = "Pilih minimal satu kata atau preset untuk menampilkan jejaring.";
+    txt.textContent = "Pilih preset atau ketik kata (mis. kuda, sabar, hujan) di atas.";
     svgEl.appendChild(txt);
-    return { zoomIn() {}, zoomOut() {}, resetView() {} };
+    return { zoomIn() {}, zoomOut() {}, resetView() {}, setSelection() {}, setInteractiveMove() {} };
   }
 
   // Deterministic initial placement: targets in inner ring, neighbors in outer ring
@@ -132,6 +140,21 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
     }
   }
 
+  // Center settled node bounding box neatly in viewport
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const n of simNodes) {
+    minX = Math.min(minX, n.x - n.r);
+    maxX = Math.max(maxX, n.x + n.r);
+    minY = Math.min(minY, n.y - n.r);
+    maxY = Math.max(maxY, n.y + n.r);
+  }
+  const shiftX = cx - (minX + maxX) / 2;
+  const shiftY = cy - (minY + maxY) / 2;
+  for (const n of simNodes) {
+    n.x += shiftX;
+    n.y += shiftY;
+  }
+
   // Viewport transform group (pan + zoom)
   let scale = 1;
   let tx = 0;
@@ -225,7 +248,7 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
     g.append(circle, arText, subText);
     nodesLayer.appendChild(g);
 
-    // Drag vs click handling
+    // Scroll-safe click by default; drag enabled only when moveEnabled is true
     let dragging = false;
     let moved = false;
     let startClientX = 0;
@@ -233,7 +256,15 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
     let origX = n.x;
     let origY = n.y;
 
+    g.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (!moveEnabled && onSelectNode) {
+        onSelectNode(n);
+      }
+    });
+
     g.addEventListener("pointerdown", (ev) => {
+      if (!moveEnabled) return;
       ev.stopPropagation();
       dragging = true;
       moved = false;
@@ -245,11 +276,11 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
     });
 
     g.addEventListener("pointermove", (ev) => {
-      if (!dragging) return;
+      if (!dragging || !moveEnabled) return;
       const rect = svgEl.getBoundingClientRect();
       const dx = ((ev.clientX - startClientX) / rect.width) * width / scale;
       const dy = ((ev.clientY - startClientY) / rect.height) * height / scale;
-      if (Math.hypot(dx, dy) > 3) moved = true;
+      if (Math.hypot(dx, dy) > 4) moved = true;
       n.x = origX + dx;
       n.y = origY + dy;
       syncPositions();
@@ -301,7 +332,7 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
   syncPositions();
   applyTransform();
 
-  // Pan on SVG background drag & wheel zoom
+  // Pan only when interactiveMove is toggled ON; wheel zooms only with Ctrl/Cmd so normal scrolling never stalls
   let panning = false;
   let panStartX = 0;
   let panStartY = 0;
@@ -309,7 +340,7 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
   let panOrigTy = 0;
 
   svgEl.onpointerdown = (ev) => {
-    if (ev.target !== svgEl) return;
+    if (!moveEnabled || ev.target !== svgEl) return;
     panning = true;
     panStartX = ev.clientX;
     panStartY = ev.clientY;
@@ -319,7 +350,7 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
   };
 
   svgEl.onpointermove = (ev) => {
-    if (!panning) return;
+    if (!panning || !moveEnabled) return;
     const rect = svgEl.getBoundingClientRect();
     tx = panOrigTx + ((ev.clientX - panStartX) / rect.width) * width;
     ty = panOrigTy + ((ev.clientY - panStartY) / rect.height) * height;
@@ -333,6 +364,7 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
   };
 
   svgEl.onwheel = (ev) => {
+    if (!ev.ctrlKey && !ev.metaKey) return;
     ev.preventDefault();
     const factor = ev.deltaY < 0 ? 1.1 : 0.9;
     scale = Math.max(0.55, Math.min(2.2, scale * factor));
@@ -361,6 +393,11 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
       for (const { edge, g } of edgeEls) {
         g.classList.toggle("is-selected", type === "edge" && key === edge.key);
       }
+    },
+    setInteractiveMove(enabled) {
+      moveEnabled = Boolean(enabled);
+      panning = false;
+      svgEl.classList.toggle("is-interactive-move", moveEnabled);
     },
   };
 }

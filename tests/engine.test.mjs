@@ -5,6 +5,7 @@ import {
   normalizeArabic,
   findLexiconMatches,
   suggestTermsFromIndonesian,
+  inferIndonesianGlossesForTerm,
   buildCooccurrenceGraph,
   compareTerms,
   searchVerses,
@@ -185,4 +186,27 @@ test("suggestTermsFromIndonesian maps everyday Indonesian words to Arabic roots"
   assert.equal(strictXyl.verseIds.length, 9);
   const v2_266 = verses.find((v) => v.s === 2 && v.a === 266);
   assert.ok(!strictXyl.verseIds.includes(v2_266.i));
+});
+
+test("inferIndonesianGlossesForTerm extracts Indonesian glosses for Arabic roots and dual-highlights safely", () => {
+  const sbr = lexicon.roots.find((r) => r.bw === "Sbr");
+  const skr = lexicon.roots.find((r) => r.bw === "$kr");
+  const xyl = lexicon.roots.find((r) => r.bw === "xyl");
+
+  const sbrGloss = inferIndonesianGlossesForTerm(verses, lexicon, sbr.id, "root");
+  const skrGloss = inferIndonesianGlossesForTerm(verses, lexicon, skr.id, "root");
+  const xylGloss = inferIndonesianGlossesForTerm(verses, lexicon, xyl.id, "root");
+
+  assert.ok(sbrGloss.some((w) => w.includes("sabar")), `expected sabar in ${sbrGloss}`);
+  assert.ok(skrGloss.some((w) => w.includes("syukur")), `expected syukur in ${skrGloss}`);
+  assert.ok(xylGloss.some((w) => w.includes("kuda")), `expected kuda in ${xylGloss}`);
+
+  const html = highlightIndonesianText(
+    'Orang yang bersabar dan bersyukur atas "nikmat"',
+    sbrGloss,
+    skrGloss
+  );
+  assert.ok(html.includes('class="id-hl-primary"'), "primary Indonesian highlight expected");
+  assert.ok(html.includes('class="id-hl-secondary"'), "secondary Indonesian highlight expected");
+  assert.ok(html.includes("&quot;nikmat&quot;"), "HTML entities must remain intact");
 });

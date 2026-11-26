@@ -46,21 +46,41 @@ export function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-export function highlightIndonesianText(text, query) {
+function cleanHighlightTerms(input) {
+  if (!input) return [];
+  const arr = Array.isArray(input) ? input : [input];
+  const seen = new Set();
+  const out = [];
+  for (const item of arr) {
+    const q = String(item || "").trim().toLowerCase();
+    if (q.length >= 2 && !/[\u0600-\u06FF]/.test(q) && !seen.has(q)) {
+      seen.add(q);
+      out.push(q);
+    }
+  }
+  return out.sort((a, b) => b.length - a.length);
+}
+
+export function highlightIndonesianText(text, primaryQuery, secondaryQuery = null) {
   const raw = String(text ?? "");
-  const terms = (Array.isArray(query) ? query : [query])
-    .map((q) => String(q || "").trim())
-    .filter((q) => q.length >= 2 && !/[\u0600-\u06FF]/.test(q));
-  if (terms.length === 0) return escapeHtml(raw);
-  const escaped = terms.map((q) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const re = new RegExp(escaped.join("|"), "gi");
+  const primary = cleanHighlightTerms(primaryQuery);
+  const primarySet = new Set(primary);
+  const secondary = cleanHighlightTerms(secondaryQuery).filter((t) => !primarySet.has(t));
+  const all = [...primary, ...secondary].sort((a, b) => b.length - a.length);
+  if (all.length === 0) return escapeHtml(raw);
+
+  const escaped = all.map((q) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const re = new RegExp(`(${escaped.join("|")})`, "gi");
   let out = "";
   let last = 0;
   for (const m of raw.matchAll(re)) {
     const start = m.index ?? 0;
+    const matched = m[0];
+    const isPrimary = primarySet.has(matched.toLowerCase());
+    const cls = isPrimary ? "id-hl-primary" : "id-hl-secondary";
     out += escapeHtml(raw.slice(last, start));
-    out += `<mark>${escapeHtml(m[0])}</mark>`;
-    last = start + m[0].length;
+    out += `<mark class="${cls}">${escapeHtml(matched)}</mark>`;
+    last = start + matched.length;
   }
   out += escapeHtml(raw.slice(last));
   return out;
@@ -99,6 +119,7 @@ export function renderVerseList(containerEl, opts) {
     secondaryHighlightMap = null,
     reasonMap = null,
     textHighlight = "",
+    secondaryTextHighlight = null,
     pageSize = 25,
     emptyMessage = "Tidak ada ayat yang cocok dengan filter ini.",
   } = opts;
@@ -181,7 +202,7 @@ export function renderVerseList(containerEl, opts) {
         </div>
         ${reasonHtml}
         <p class="ar-text" dir="rtl" lang="ar">${renderArabicWords(v.ar || v.aw.join(" "), primarySet, secondarySet)}<span class="ayah-end" aria-hidden="true">﴿${toArabicDigits(v.a)}﴾</span></p>
-        <p class="id-text">${highlightIndonesianText(v.id, textHighlight)}</p>
+        <p class="id-text">${highlightIndonesianText(v.id, textHighlight, secondaryTextHighlight)}</p>
         ${topicsHtml}
         <div class="crosscheck-row">
           <span>Verifikasi sumber:</span>

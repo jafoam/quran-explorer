@@ -35,53 +35,58 @@
 
     <!-- Modul 1: Jejaring Kaitan Antar Kata -->
     <section id="view-network" class="view-panel is-active" role="tabpanel" aria-labelledby="tab-network" hidden>
-      <div class="control-bar">
-        <div class="control-row">
-          <div class="preset-group" id="net-presets" aria-label="Preset konsep"></div>
-          <div class="segmented" role="group" aria-label="Mode morfologi">
-            <button type="button" class="seg-btn is-active" data-net-mode="root">Akar Kata</button>
-            <button type="button" class="seg-btn" data-net-mode="lemma">Lemma</button>
-          </div>
-        </div>
-
-        <div class="control-row control-row-filters">
-          <div class="field autocomplete-wrap">
-            <label for="net-search">Tambah kata (Indonesia, Arab, atau Latin · maks. 4)</label>
-            <input id="net-search" type="search" autocomplete="off" placeholder="Ketik kata biasa (mis. kuda, hujan, sabar, surga) atau Arab..." />
+      <div class="control-bar control-bar-compact">
+        <div class="target-toolbar">
+          <div class="autocomplete-wrap target-search-box">
+            <input id="net-search" type="search" autocomplete="off" aria-label="Cari kata untuk jejaring" placeholder="Cari kata (mis. kuda, hujan, sabar, surga) atau Arab..." />
             <div id="net-autocomplete" class="autocomplete-menu" hidden></div>
           </div>
-
-          <div class="field field-compact">
-            <label for="net-revelation">Periode Turun</label>
-            <select id="net-revelation">
-              <option value="all">Semua (Makkiyah &amp; Madaniyah)</option>
-              <option value="M">Makkiyah saja</option>
-              <option value="D">Madaniyah saja</option>
-            </select>
+          <div class="active-targets-inline">
+            <div id="net-target-chips" class="chip-list"></div>
+            <span id="net-summary" class="summary-inline"></span>
           </div>
-
-          <div class="field field-compact">
-            <label for="net-topic">Topik Ayat</label>
-            <select id="net-topic">
-              <option value="">Semua Topik (15)</option>
-            </select>
-          </div>
-
-          <div class="field field-slider">
-            <label for="net-topn">Kata pendamping: <strong id="net-topn-val">12</strong></label>
-            <input id="net-topn" type="range" min="6" max="24" step="1" value="12" />
-          </div>
-
-          <label class="checkbox-field">
-            <input id="net-hide-common" type="checkbox" checked />
-            <span>Sembunyikan kata ultra-umum</span>
-          </label>
         </div>
 
-        <div class="active-targets-row">
-          <span class="active-targets-label">Kata pusat:</span>
-          <div id="net-target-chips" class="chip-list"></div>
-          <span id="net-summary" class="summary-inline"></span>
+        <div class="preset-toolbar">
+          <div class="preset-group preset-scroll" id="net-presets" aria-label="Preset konsep"></div>
+          <details id="net-filter-drawer" class="filter-drawer">
+            <summary class="btn btn-sm filter-summary">Filter &amp; Opsi</summary>
+            <div class="filter-drawer-body">
+              <div class="field field-compact">
+                <label>Mode Morfologi</label>
+                <div class="segmented" role="group" aria-label="Mode morfologi">
+                  <button type="button" class="seg-btn is-active" data-net-mode="root">Akar Kata</button>
+                  <button type="button" class="seg-btn" data-net-mode="lemma">Lemma</button>
+                </div>
+              </div>
+
+              <div class="field field-compact">
+                <label for="net-revelation">Periode Turun</label>
+                <select id="net-revelation">
+                  <option value="all">Semua (Makkiyah &amp; Madaniyah)</option>
+                  <option value="M">Makkiyah saja</option>
+                  <option value="D">Madaniyah saja</option>
+                </select>
+              </div>
+
+              <div class="field field-compact">
+                <label for="net-topic">Topik Ayat</label>
+                <select id="net-topic">
+                  <option value="">Semua Topik (15)</option>
+                </select>
+              </div>
+
+              <div class="field field-slider">
+                <label for="net-topn">Kata pendamping: <strong id="net-topn-val">12</strong></label>
+                <input id="net-topn" type="range" min="6" max="24" step="1" value="12" />
+              </div>
+
+              <label class="checkbox-field">
+                <input id="net-hide-common" type="checkbox" checked />
+                <span>Sembunyikan kata ultra-umum</span>
+              </label>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -90,9 +95,10 @@
           <div class="card-header">
             <div>
               <h2 class="card-title">Graf Co-occurrence Ayat</h2>
-              <p class="card-sub">Klik simpul (kata) atau garis penghubung untuk mengaudit ayat aslinya. Geser simpul untuk mengatur posisi.</p>
+              <p class="card-sub">Ketuk kata atau garis penghubung untuk membaca ayat aslinya.</p>
             </div>
             <div class="graph-tools">
+              <button type="button" class="btn btn-sm" id="btn-toggle-drag" aria-pressed="false" title="Aktifkan geser simpul & kanvas">Geser</button>
               <button type="button" class="btn btn-sm" id="btn-zoom-in" title="Perbesar">+</button>
               <button type="button" class="btn btn-sm" id="btn-zoom-out" title="Perkecil">−</button>
               <button type="button" class="btn btn-sm" id="btn-zoom-reset">Reset</button>

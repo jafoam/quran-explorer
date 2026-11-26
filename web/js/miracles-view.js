@@ -6,6 +6,7 @@ import {
   compareTerms,
   findLexiconMatches,
   getVerseHighlightSpans,
+  inferIndonesianGlossesForTerm,
   suggestTermsFromIndonesian,
 } from "./engine.js";
 import { buildRootCheckUrl, escapeHtml, renderVerseList } from "./verse-panel.js";
@@ -358,6 +359,7 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
     }
 
     const { verseIds, highlightMap, reasonMap } = buildHighlightAndReasonMaps(tokenRows, hasReason);
+    const idGloss = inferIndonesianGlossesForTerm(state.verses, state.lexicon, activeTerm.root_id, "root");
     renderVerseList(auditBox, {
       versesById: state.versesById,
       verseIds,
@@ -367,6 +369,7 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
       subtitle: `${tokenRows.length} token pada ${verseIds.length} ayat`,
       highlightMap,
       reasonMap,
+      textHighlight: idGloss,
       pageSize: 20,
     });
   }
@@ -555,6 +558,8 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
     });
 
     const versesBox = body.querySelector("#cmp-verses");
+    const idGlossA = inferIndonesianGlossesForTerm(state.verses, state.lexicon, local.compareIdA, local.compareMode);
+    const idGlossB = inferIndonesianGlossesForTerm(state.verses, state.lexicon, local.compareIdB, local.compareMode);
     if (local.compareSlice === "shared") {
       const hlA = getVerseHighlightSpans(state.versesById, cmp.sharedVerseIds, local.compareIdA, local.compareMode);
       const hlB = getVerseHighlightSpans(state.versesById, cmp.sharedVerseIds, local.compareIdB, local.compareMode);
@@ -567,6 +572,8 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
         subtitle: `${cmp.sharedVerseIds.length} ayat irisan`,
         highlightMap: hlA,
         secondaryHighlightMap: hlB,
+        textHighlight: idGlossA,
+        secondaryTextHighlight: idGlossB,
         emptyMessage: "Kedua kata ini tidak muncul bersama dalam satu ayat yang sama.",
       });
     } else if (local.compareSlice === "a") {
@@ -579,6 +586,7 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
         title: `Semua ayat memuat ${entryA.ar}`,
         subtitle: `${cmp.termA.tokenCount} token pada ${cmp.termA.verseIds.length} ayat`,
         highlightMap: hlA,
+        textHighlight: idGlossA,
       });
     } else {
       const hlB = getVerseHighlightSpans(state.versesById, cmp.termB.verseIds, local.compareIdB, local.compareMode);
@@ -590,6 +598,7 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
         title: `Semua ayat memuat ${entryB.ar}`,
         subtitle: `${cmp.termB.tokenCount} token pada ${cmp.termB.verseIds.length} ayat`,
         secondaryHighlightMap: hlB,
+        secondaryTextHighlight: idGlossB,
       });
     }
   }
