@@ -1,0 +1,463 @@
+/**
+ * Quran Explorer application controller: loads JSON bundles, manages 3 tabs, and wires Module 1.
+ */
+
+import {
+  buildCooccurrenceGraph,
+  findLexiconMatches,
+  getVerseHighlightSpans,
+} from "./engine.js";
+import { renderGraph } from "./graph.js";
+import { escapeHtml, renderVerseList } from "./verse-panel.js";
+
+const state = {
+  meta: null,
+  lexicon: null,
+  verses: null,
+  miracles: null,
+  versesById: new Map(),
+  surahsByNo: new Map(),
+  topicsById: new Map(),
+  rootById: new Map(),
+  lemmaById: new Map(),
+  activeTab: "network",
+  network: {
+    mode: "root",
+    targetIds: [],
+    topN: 12,
+    revelation: "all",
+    topicId: null,
+    hideUltraCommon: true,
+    graphData: null,
+    selection: null, // { type: "node" | "edge", data }
+    graphControls: null,
+  },
+};
+
+function switchTab(tabName) {
+  state.activeTab = tabName;
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    const active = btn.dataset.tab === tabName;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+  document.querySelectorAll(".view-panel").forEach((panel) => {
+    const active = panel.id === `view-${tabName}`;
+    panel.hidden = !active;
+    panel.classList.toggle("is-active", active);
+  });
+}
+
+function getActiveEntryMap() {
+  return state.network.mode === "lemma" ? state.lemmaById : state.rootById;
+}
+
+function renderTargetChips() {
+  const wrap = document.getElementById("net-target-chips");
+  const map = getActiveEntryMap();
+  wrap.innerHTML = "";
+  state.network.targetIds.forEach((id, idx) => {
+    const entry = map.get(id);
+    if (!entry) return;
+    const chip = document.createElement("span");
+    chip.className = `target-chip t${idx % 3}`;
+    chip.innerHTML = `
+      <span class="chip-ar" dir="rtl" lang="ar">${escapeHtml(entry.ar)}</span>
+      <span>${escapeHtml(entry.latin)}</span>
+      <button type="button" class="chip-remove" aria-label="Hapus ${escapeHtml(entry.ar)}">&times;</button>
+    `;
+    chip.querySelector(".chip-remove").addEventListener("click", () => {
+      state.network.targetIds = state.network.targetIds.filter((tid) => tid !== id);
+      state.network.selection = null;
+      refreshNetwork();
+    });
+    wrap.appendChild(chip);
+  });
+}
+
+function renderNetworkInspector() {
+  const metaBox = document.getElementById("net-selection-meta");
+  const versesBox = document.getElementById("net-verses");
+  const sel = state.network.selection;
+
+  if (!sel) {
+    metaBox.innerHTML = `
+      <h3 class="sel-title">Pilih simpul atau garis pada graf</h3>
+      <p class="card-sub">Klik kata atau garis penghubung untuk melihat profil morfologi serta ayat-ayat aslinya.</p>
+    `;
+    versesBox.innerHTML = "";
+    return;
+  }
+
+  const mode = state.network.mode;
+  const modeLabel = mode === "lemma" ? "Lemma" : "Akar Kata";
+
+  if (sel.type === "node") {
+    const n = sel.data;
+    const totalRev = Math.max(1, n.meccan + n.medinan);
+    const mecPct = Math.round((n.meccan / totalRev) * 100);
+    const formsHtml = (n.forms || [])
+      .slice(0, 8)
+      .map(
+        (f) =>
+          `<span class="form-tag"><span class="ar" dir="rtl" lang="ar">${escapeHtml(f.ar)}</span><span>${f.count}</span></span>`
+      )
+      .join("");
+
+    const focusBtnHtml = !n.isTarget
+      ? `<button type="button" class="btn btn-sm btn-primary" id="btn-focus-node">Jadikan pusat jejaring</button>`
+      : "";
+
+    metaBox.innerHTML = `
+      <div class="sel-header">
+        <h3 class="sel-title">
+          <span class="sel-ar" dir="rtl" lang="ar">${escapeHtml(n.ar)}</span>
+          <span>(${escapeHtml(n.latin)})</span>
+          <span class="tag">${modeLabel}</span>
+        </h3>
+        ${focusBtnHtml}
+      </div>
+      <div class="sel-stats">
+        <span>Total korpus: <strong>${n.count}</strong> token (${n.verseCount} ayat)</span>
+        <span>Sesuai filter: <strong>${n.filteredVerseCount}</strong> ayat</span>
+        <span>Makkiyah ${mecPct}% · Madaniyah ${100 - mecPct}%</span>
+      </div>
+      <div class="forms-strip">${formsHtml}</div>
+    `;
+
+    const focusBtn = metaBox.querySelector("#btn-focus-node");
+    if (focusBtn) {
+      focusBtn.addEventListener("click", () => {
+        state.network.targetIds = [n.id];
+        state.network.selection = null;
+        refreshNetwork();
+      });
+    }
+
+    const hl = getVerseHighlightSpans(state.versesById, n.verseIds, n.id, mode);
+    renderVerseList(versesBox, {
+      versesById: state.versesById,
+      verseIds: n.verseIds,
+      surahsByNo: state.surahsByNo,
+      topicsById: state.topicsById,
+      title: `Ayat memuat ${n.ar}`,
+      subtitle: `${n.verseIds.length} ayat`,
+      highlightMap: hl,
+    });
+    return;
+  }
+
+  if (sel.type === "edge") {
+    const e = sel.data;
+    const map = getActiveEntryMap();
+    const a = map.get(e.source);
+    const b = map.get(e.target);
+
+    metaBox.innerHTML = `
+      <div class="sel-header">
+        <h3 class="sel-title">
+          <span class="sel-ar hl-primary" style="padding:0 6px;border-radius:4px" dir="rtl" lang="ar">${escapeHtml(a?.ar || "")}</span>
+          <span>↔</span>
+          <span class="sel-ar hl-secondary" style="padding:0 6px;border-radius:4px" dir="rtl" lang="ar">${escapeHtml(b?.ar || "")}</span>
+        </h3>
+        <span class="tag">${e.weight} ayat bersama</span>
+      </div>
+      <div class="sel-stats">
+        <span>Hijau: <strong>${escapeHtml(a?.ar || "")}</strong> (${escapeHtml(a?.latin || "")})</span>
+        <span>Kuning: <strong>${escapeHtml(b?.ar || "")}</strong> (${escapeHtml(b?.latin || "")})</span>
+      </div>
+    `;
+
+    const hlA = getVerseHighlightSpans(state.versesById, e.verseIds, e.source, mode);
+    const hlB = getVerseHighlightSpans(state.versesById, e.verseIds, e.target, mode);
+    renderVerseList(versesBox, {
+      versesById: state.versesById,
+      verseIds: e.verseIds,
+      surahsByNo: state.surahsByNo,
+      topicsById: state.topicsById,
+      title: `Ayat irisan (${a?.ar} & ${b?.ar})`,
+      subtitle: `${e.verseIds.length} ayat`,
+      highlightMap: hlA,
+      secondaryHighlightMap: hlB,
+    });
+  }
+}
+
+function refreshNetwork() {
+  const net = state.network;
+  renderTargetChips();
+
+  const graphData = buildCooccurrenceGraph(state.verses, state.lexicon, {
+    targetIds: net.targetIds,
+    mode: net.mode,
+    topN: net.topN,
+    hideUltraCommon: net.hideUltraCommon,
+    revelation: net.revelation,
+    topicId: net.topicId,
+  });
+  net.graphData = graphData;
+
+  const summary = document.getElementById("net-summary");
+  summary.textContent = `${graphData.nodes.length} simpul · ${graphData.edges.length} koneksi · ${graphData.matchedVerseIds.length} ayat`;
+
+  // Auto-select strongest edge or first target so inspector is immediately populated
+  if (!net.selection) {
+    if (graphData.edges.length > 0) {
+      net.selection = { type: "edge", data: graphData.edges[0] };
+    } else if (graphData.nodes.length > 0) {
+      net.selection = { type: "node", data: graphData.nodes[0] };
+    }
+  } else if (net.selection.type === "node") {
+    const found = graphData.nodes.find((n) => n.id === net.selection.data.id);
+    net.selection = found ? { type: "node", data: found } : null;
+  } else if (net.selection.type === "edge") {
+    const found = graphData.edges.find((e) => e.key === net.selection.data.key);
+    net.selection = found ? { type: "edge", data: found } : null;
+  }
+
+  const svgEl = document.getElementById("network-svg");
+  net.graphControls = renderGraph(svgEl, graphData, {
+    selectedType: net.selection?.type || null,
+    selectedKey: net.selection ? (net.selection.type === "node" ? net.selection.data.id : net.selection.data.key) : null,
+    onSelectNode(node) {
+      net.selection = { type: "node", data: node };
+      refreshNetwork();
+    },
+    onSelectEdge(edge) {
+      net.selection = { type: "edge", data: edge };
+      refreshNetwork();
+    },
+  });
+
+  renderNetworkInspector();
+}
+
+function openInNetwork(mode, ids) {
+  state.network.mode = mode;
+  state.network.targetIds = ids.filter((id) => id >= 0).slice(0, 4);
+  state.network.selection = null;
+
+  document.querySelectorAll("[data-net-mode]").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.dataset.netMode === mode);
+  });
+  document.querySelectorAll("#net-presets .btn").forEach((b) => b.classList.remove("is-active"));
+
+  switchTab("network");
+  refreshNetwork();
+}
+
+function setupNetworkControls() {
+  const presetsWrap = document.getElementById("net-presets");
+  state.meta.presets.forEach((preset, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `btn${idx === 0 ? " is-active" : ""}`;
+    btn.textContent = preset.title;
+    btn.addEventListener("click", () => {
+      presetsWrap.querySelectorAll(".btn").forEach((b) => b.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      state.network.mode = preset.mode;
+      state.network.targetIds = [...preset.ids];
+      state.network.selection = null;
+      document.querySelectorAll("[data-net-mode]").forEach((m) => {
+        m.classList.toggle("is-active", m.dataset.netMode === preset.mode);
+      });
+      refreshNetwork();
+    });
+    presetsWrap.appendChild(btn);
+  });
+
+  // Mode segmented buttons
+  document.querySelectorAll("[data-net-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextMode = btn.dataset.netMode;
+      if (nextMode === state.network.mode) return;
+      state.network.mode = nextMode;
+      document.querySelectorAll("[data-net-mode]").forEach((b) => {
+        b.classList.toggle("is-active", b.dataset.netMode === nextMode);
+      });
+      // Switch to a valid default term for the new mode if current targets don't carry over
+      const fallback = state.meta.presets.find((p) => p.mode === nextMode);
+      state.network.targetIds = fallback ? [...fallback.ids] : [0];
+      state.network.selection = null;
+      refreshNetwork();
+    });
+  });
+
+  // Topic dropdown
+  const topicSel = document.getElementById("net-topic");
+  for (const t of state.meta.topics) {
+    const opt = document.createElement("option");
+    opt.value = String(t.id);
+    opt.textContent = `${t.name} (${t.verse_count})`;
+    topicSel.appendChild(opt);
+  }
+  topicSel.addEventListener("change", () => {
+    state.network.topicId = topicSel.value ? Number(topicSel.value) : null;
+    state.network.selection = null;
+    refreshNetwork();
+  });
+
+  // Revelation dropdown
+  const revSel = document.getElementById("net-revelation");
+  revSel.addEventListener("change", () => {
+    state.network.revelation = revSel.value;
+    state.network.selection = null;
+    refreshNetwork();
+  });
+
+  // Top-N slider
+  const topNInput = document.getElementById("net-topn");
+  const topNVal = document.getElementById("net-topn-val");
+  topNInput.addEventListener("input", () => {
+    state.network.topN = Number(topNInput.value);
+    topNVal.textContent = topNInput.value;
+    refreshNetwork();
+  });
+
+  // Hide ultra-common toggle
+  const hideCommon = document.getElementById("net-hide-common");
+  hideCommon.addEventListener("change", () => {
+    state.network.hideUltraCommon = hideCommon.checked;
+    refreshNetwork();
+  });
+
+  // Zoom controls
+  document.getElementById("btn-zoom-in").addEventListener("click", () => state.network.graphControls?.zoomIn());
+  document.getElementById("btn-zoom-out").addEventListener("click", () => state.network.graphControls?.zoomOut());
+  document.getElementById("btn-zoom-reset").addEventListener("click", () => state.network.graphControls?.resetView());
+
+  // Autocomplete input for adding custom targets
+  const searchInput = document.getElementById("net-search");
+  const menu = document.getElementById("net-autocomplete");
+
+  function updateMenu() {
+    const q = searchInput.value.trim();
+    if (!q) {
+      menu.hidden = true;
+      return;
+    }
+    const matches = findLexiconMatches(state.lexicon, q, state.network.mode, 10);
+    menu.innerHTML = "";
+    if (matches.length === 0) {
+      menu.innerHTML = `<div class="ac-item"><span class="ac-meta">Tidak ditemukan di kamus ${state.network.mode === "lemma" ? "lemma" : "akar"}.</span></div>`;
+      menu.hidden = false;
+      return;
+    }
+    for (const entry of matches) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ac-item";
+      btn.innerHTML = `
+        <span class="ac-ar" dir="rtl" lang="ar">${escapeHtml(entry.ar)}</span>
+        <span class="ac-meta">${escapeHtml(entry.latin)} · ${entry.count}x (${entry.verse_count} ayat)</span>
+      `;
+      btn.addEventListener("click", () => {
+        if (!state.network.targetIds.includes(entry.id)) {
+          if (state.network.targetIds.length >= 4) {
+            state.network.targetIds = [...state.network.targetIds.slice(1), entry.id];
+          } else {
+            state.network.targetIds = [...state.network.targetIds, entry.id];
+          }
+        }
+        presetsWrap.querySelectorAll(".btn").forEach((b) => b.classList.remove("is-active"));
+        searchInput.value = "";
+        menu.hidden = true;
+        state.network.selection = null;
+        refreshNetwork();
+      });
+      menu.appendChild(btn);
+    }
+    menu.hidden = false;
+  }
+
+  searchInput.addEventListener("input", updateMenu);
+  searchInput.addEventListener("focus", updateMenu);
+  document.addEventListener("click", (ev) => {
+    if (!searchInput.contains(ev.target) && !menu.contains(ev.target)) {
+      menu.hidden = true;
+    }
+  });
+
+  // Initial preset: Sabar · Syukur · Ta'awun
+  const firstPreset = state.meta.presets[0];
+  state.network.mode = firstPreset.mode;
+  state.network.targetIds = [...firstPreset.ids];
+}
+
+async function init() {
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+
+  const loadingBanner = document.getElementById("loading-banner");
+  const errorBanner = document.getElementById("error-banner");
+
+  try {
+    const [meta, lexicon, verses, miracles] = await Promise.all([
+      fetch("data/meta.json").then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status} memuat data/meta.json`);
+        return r.json();
+      }),
+      fetch("data/lexicon.json").then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status} memuat data/lexicon.json`);
+        return r.json();
+      }),
+      fetch("data/verses.json").then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status} memuat data/verses.json`);
+        return r.json();
+      }),
+      fetch("data/miracles.json").then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status} memuat data/miracles.json`);
+        return r.json();
+      }),
+    ]);
+
+    state.meta = meta;
+    state.lexicon = lexicon;
+    state.verses = verses;
+    state.miracles = miracles;
+
+    for (const v of verses) state.versesById.set(v.i, v);
+    for (const s of meta.surahs) state.surahsByNo.set(s.no, s);
+    for (const t of meta.topics) state.topicsById.set(t.id, t);
+    for (const r of lexicon.roots) state.rootById.set(r.id, r);
+    for (const l of lexicon.lemmas) state.lemmaById.set(l.id, l);
+
+    document.getElementById("corpus-meta").textContent =
+      `${meta.total_verses.toLocaleString("id-ID")} ayat · ${lexicon.roots.length.toLocaleString("id-ID")} akar kata · Kemenag RI`;
+
+    setupNetworkControls();
+    refreshNetwork();
+
+    // Lazy-safe optional views wired in Task 7
+    try {
+      const { initMiraclesView } = await import("./miracles-view.js");
+      initMiraclesView(document.getElementById("view-miracles"), state, { openInNetwork });
+    } catch (_) {
+      document.getElementById("view-miracles").innerHTML =
+        `<div class="card empty-state">Modul Lab Mukjizat Kata sedang disiapkan.</div>`;
+    }
+
+    try {
+      const { initExplorerView } = await import("./explorer-view.js");
+      initExplorerView(document.getElementById("view-explorer"), state, { openInNetwork });
+    } catch (_) {
+      document.getElementById("view-explorer").innerHTML =
+        `<div class="card empty-state">Modul Pencari &amp; Sebaran sedang disiapkan.</div>`;
+    }
+
+    loadingBanner.hidden = true;
+    switchTab("network");
+  } catch (err) {
+    loadingBanner.hidden = true;
+    errorBanner.hidden = false;
+    errorBanner.innerHTML = `
+      Gagal memuat dataset JSON: <strong>${escapeHtml(err.message)}</strong>.<br />
+      Pastikan Anda sudah menjalankan <code>python3 scripts/build_data.py</code> lalu membuka via server lokal
+      (<code>python3 -m http.server 8000 --directory web</code>).
+    `;
+  }
+}
+
+init();
