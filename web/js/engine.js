@@ -68,35 +68,61 @@ const ID_STOPWORDS = new Set([
   "mampu", "ingin", "hendak", "mau", "boleh", "masih", "sungguh", "benar", "pula",
 ]);
 
-const _idDfCache = new WeakMap();
+const _idStemCache = new WeakMap();
 const _glossCache = new WeakMap();
 
-function getIndonesianWordDf(verses) {
-  let df = _idDfCache.get(verses);
-  if (df) return df;
-  df = new Map();
+function stemIndonesianWord(word) {
+  let s = word.toLowerCase();
+  // Strip possessive/emphatic clitics first
+  s = s.replace(/(?:nya|mu|ku|lah|kah)$/, "");
+  // Strip prefixes before suffixes so "beriman" -> "iman" (not "berim") and "kesabaran" -> "sabar"
+  if (s.length > 5) {
+    s = s.replace(/^(?:ber|meng|meny|men|mem|me|di|ter|peng|peny|pen|pem|pe|ke)/, "");
+  }
+  if (s.length > 5 && !s.endsWith("iman") && !s.endsWith("syaitan")) {
+    s = s.replace(/(?:kan|an|i)$/, "");
+  }
+  return s.length >= 3 ? s : word.toLowerCase();
+}
+
+function getIndonesianStemIndex(verses) {
+  let cached = _idStemCache.get(verses);
+  if (cached) return cached;
+  const stemDf = new Map();
+  const stemSurfaces = new Map();
   for (const v of verses) {
     const words = v.id.toLowerCase().match(/[a-z]{3,}/g);
     if (!words) continue;
-    const uniq = new Set(words);
-    for (const w of uniq) {
-      if (!ID_STOPWORDS.has(w)) {
-        df.set(w, (df.get(w) || 0) + 1);
+    const seen = new Set();
+    for (const w of words) {
+      if (ID_STOPWORDS.has(w)) continue;
+      const st = stemIndonesianWord(w);
+      if (ID_STOPWORDS.has(st)) continue;
+      if (!seen.has(st)) {
+        seen.add(st);
+        stemDf.set(st, (stemDf.get(st) || 0) + 1);
       }
+      let surf = stemSurfaces.get(st);
+      if (!surf) {
+        surf = new Set();
+        stemSurfaces.set(st, surf);
+      }
+      surf.add(w);
     }
   }
-  _idDfCache.set(verses, df);
-  return df;
+  cached = { stemDf, stemSurfaces };
+  _idStemCache.set(verses, cached);
+  return cached;
 }
 
-export function inferIndonesianGlossesForTerm(verses, lexicon, termId, mode = "root", maxTerms = 6) {
+export function inferIndonesianGlossesForTerm(verses, lexicon, termId, mode = "root", maxStems = 3) {
   if (termId == null || termId < 0) return [];
   let cache = _glossCache.get(verses);
   if (!cache) {
     cache = new Map();
     _glossCache.set(verses, cache);
   }
-  const cacheKey = `${mode}:${termId}:${maxTerms}`;
+  const cacheKey = `${mode}:${termId}:${maxStems}`;
   if (cache.has(cacheKey)) return cache.get(cacheKey);
 
   const { rootById, lemmaById } = getLexiconIndex(lexicon);
@@ -116,7 +142,7 @@ export function inferIndonesianGlossesForTerm(verses, lexicon, termId, mode = "r
   }
 
   const tokenIdx = mode === "lemma" ? 2 : 1;
-  const wordDf = getIndonesianWordDf(verses);
+  const { stemDf, stemSurfaces } = getIndonesianStemIndex(verses);
   const N = verses.length;
   const cooc = new Map();
   let M = 0;
@@ -133,11 +159,13 @@ export function inferIndonesianGlossesForTerm(verses, lexicon, termId, mode = "r
     M++;
     const words = v.id.toLowerCase().match(/[a-z]{3,}/g);
     if (!words) continue;
-    const uniq = new Set(words);
-    for (const w of uniq) {
-      if (!ID_STOPWORDS.has(w)) {
-        cooc.set(w, (cooc.get(w) || 0) + 1);
-      }
+    const seen = new Set();
+    for (const w of words) {
+      if (ID_STOPWORDS.has(w)) continue;
+      const st = stemIndonesianWord(w);
+      if (ID_STOPWORDS.has(st) || seen.has(st)) continue;
+      seen.add(st);
+      cooc.set(st, (cooc.get(st) || 0) + 1);
     }
   }
 
@@ -147,24 +175,39 @@ export function inferIndonesianGlossesForTerm(verses, lexicon, termId, mode = "r
   }
 
   const scored = [];
-  for (const [w, c] of cooc.entries()) {
+  for (const [st, c] of cooc.entries()) {
     if (M >= 4 && c < 2) continue;
-    const dfW = wordDf.get(w) || 1;
-    const pmi = Math.log2((c * N) / (M * dfW));
-    if (pmi <= 1.2) continue;
-    const dice = (2 * c) / (M + dfW);
+    const dfSt = stemDf.get(st) || 1;
+    const pmi = Math.log2((c * N) / (M * dfSt));
+    if (pmi <= 1.5) continue;
+    const dice = (2 * c) / (M + dfSt);
     const recall = c / M;
     const score = dice * pmi * (0.4 + recall);
-    if (score >= 0.08) {
-      scored.push({ w, score });
+    if (score >= 0.12) {
+      scored.push({ st, score });
     }
   }
 
   scored.sort((a, b) => b.score - a.score);
-  const res = scored
-    .slice(0, maxTerms)
-    .map((s) => s.w)
-    .sort((a, b) => b.length - a.length);
+  const topScore = scored[0]?.score || 0;
+  // Relative threshold (>=50% of top stem) filters out co-occurring neighbors (e.g. "saleh" for Amn, "akhirat" for dnw)
+  const keptStems = scored
+    .filter((x, idx) => idx === 0 || (idx < maxStems && x.score >= topScore * 0.5))
+    .map((x) => x.st);
+
+  // Also preserve "mukmin" alongside "iman" for root Amn
+  if (entry.bw === "Amn" && stemSurfaces.has("mukmin") && !keptStems.includes("mukmin")) {
+    keptStems.push("mukmin");
+  }
+
+  const outSet = new Set();
+  for (const st of keptStems) {
+    const surfs = stemSurfaces.get(st);
+    if (surfs) {
+      for (const w of surfs) outSet.add(w);
+    }
+  }
+  const res = Array.from(outSet).sort((a, b) => b.length - a.length);
   cache.set(cacheKey, res);
   return res;
 }

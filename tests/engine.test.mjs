@@ -210,10 +210,18 @@ test("inferIndonesianGlossesForTerm extracts Indonesian glosses for Arabic roots
   assert.ok(html.includes('class="id-hl-secondary"'), "secondary Indonesian highlight expected");
   assert.ok(html.includes("&quot;nikmat&quot;"), "HTML entities must remain intact");
 
-  // Word-boundary guard: "hal" must never match inside "shalat", and Amn glosses must exclude "hal"
+  // Word-boundary guard: "hal" must never match inside "shalat", and Amn glosses must exclude "hal" and neighbor "saleh"
   const amn = lexicon.roots.find((r) => r.bw === "Amn");
   const amnGloss = inferIndonesianGlossesForTerm(verses, lexicon, amn.id, "root");
   assert.ok(!amnGloss.includes("hal"), `stopword "hal" should not appear in Amn glosses: ${amnGloss}`);
+  assert.ok(!amnGloss.includes("saleh"), `co-occurring neighbor "saleh" should not appear in Amn glosses: ${amnGloss}`);
+  assert.ok(amnGloss.includes("beriman") && amnGloss.includes("keimananmu"), "Amn glosses should cover inflected family");
+  assert.ok(sbrGloss.includes("kesabaranmu"), "Sbr glosses should cover inflected kesabaranmu");
+
+  const dnw = lexicon.roots.find((r) => r.bw === "dnw");
+  const dnwGloss = inferIndonesianGlossesForTerm(verses, lexicon, dnw.id, "root");
+  assert.ok(dnwGloss.includes("dunia") && !dnwGloss.includes("akhirat"));
+
   const shalatHtml = highlightIndonesianText("mendirikan shalat dan orang yang sabar", ["hal"], ["sabar"]);
   assert.ok(!shalatHtml.includes("<mark>hal</mark>") && !shalatHtml.includes('>hal</mark>'), "must not highlight 'hal' inside 'shalat'");
   assert.ok(shalatHtml.includes('<mark class="id-hl-secondary">sabar</mark>'));
