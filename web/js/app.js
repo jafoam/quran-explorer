@@ -8,6 +8,8 @@ import {
   getVerseHighlightSpans,
 } from "./engine.js";
 import { renderGraph } from "./graph.js";
+import { initMiraclesView } from "./miracles-view.js";
+import { initExplorerView } from "./explorer-view.js";
 import { escapeHtml, renderVerseList } from "./verse-panel.js";
 
 const state = {
@@ -430,22 +432,8 @@ async function init() {
     setupNetworkControls();
     refreshNetwork();
 
-    // Lazy-safe optional views wired in Task 7
-    try {
-      const { initMiraclesView } = await import("./miracles-view.js");
-      initMiraclesView(document.getElementById("view-miracles"), state, { openInNetwork });
-    } catch (_) {
-      document.getElementById("view-miracles").innerHTML =
-        `<div class="card empty-state">Modul Lab Mukjizat Kata sedang disiapkan.</div>`;
-    }
-
-    try {
-      const { initExplorerView } = await import("./explorer-view.js");
-      initExplorerView(document.getElementById("view-explorer"), state, { openInNetwork });
-    } catch (_) {
-      document.getElementById("view-explorer").innerHTML =
-        `<div class="card empty-state">Modul Pencari &amp; Sebaran sedang disiapkan.</div>`;
-    }
+    initMiraclesView(document.getElementById("view-miracles"), state, { openInNetwork });
+    initExplorerView(document.getElementById("view-explorer"), state, { openInNetwork });
 
     loadingBanner.hidden = true;
     switchTab("network");
