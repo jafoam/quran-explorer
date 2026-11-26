@@ -7,7 +7,7 @@ import {
   buildSurahDistribution,
   searchVerses,
 } from "./engine.js";
-import { escapeHtml, renderVerseList } from "./verse-panel.js";
+import { buildRootCheckUrl, buildVerseCheckLinks, escapeHtml, renderVerseList } from "./verse-panel.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -219,9 +219,15 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
       for (let i = shown; i < end; i++) {
         const r = rows[i];
         const surah = state.surahsByNo.get(r.verse.s);
+        const vLinks = buildVerseCheckLinks(r.verse.s, r.verse.a);
+        const qacUrl = vLinks.find((l) => l.id === "qac").url;
+        const kemenagUrl = vLinks.find((l) => l.id === "kemenag").url;
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td class="kwic-ref"><strong>QS ${r.verse.s}:${r.verse.a}</strong><br />${escapeHtml(surah?.name_roman || "")}</td>
+          <td class="kwic-ref">
+            <a class="crosscheck-link" href="${escapeHtml(qacUrl)}" target="_blank" rel="noopener"><strong>QS ${r.verse.s}:${r.verse.a} ↗</strong></a><br />
+            ${escapeHtml(surah?.name_roman || "")} · <a class="crosscheck-link" href="${escapeHtml(kemenagUrl)}" target="_blank" rel="noopener">Kemenag</a>
+          </td>
           <td class="kwic-after" dir="rtl" lang="ar">${escapeHtml(r.after)}</td>
           <td class="kwic-match" dir="rtl" lang="ar">${escapeHtml(r.match)}</td>
           <td class="kwic-before" dir="rtl" lang="ar">${escapeHtml(r.before)}</td>
@@ -279,6 +285,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     if (res.matchedRoot) {
       rootHint.innerHTML = `
         <span class="tag tag-meccan">Akar terdeteksi: <span dir="rtl" lang="ar">${escapeHtml(res.matchedRoot.ar)}</span> (${escapeHtml(res.matchedRoot.latin)}) · ${res.matchedRoot.count} token</span>
+        <a class="btn btn-sm" href="${escapeHtml(buildRootCheckUrl(res.matchedRoot.bw))}" target="_blank" rel="noopener">Cek di QAC ↗</a>
         <button type="button" class="btn btn-sm" id="exp-open-root-net">Lihat di Jejaring</button>
       `;
       rootHint.querySelector("#exp-open-root-net").addEventListener("click", () => {

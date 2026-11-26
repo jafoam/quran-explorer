@@ -13,6 +13,9 @@ import {
 import {
   highlightIndonesianText,
   renderArabicWords,
+  toArabicDigits,
+  buildVerseCheckLinks,
+  buildRootCheckUrl,
 } from "../web/js/verse-panel.js";
 
 const meta = JSON.parse(fs.readFileSync("web/data/meta.json", "utf8"));
@@ -127,4 +130,25 @@ test("highlightIndonesianText does not corrupt HTML entities when searching 'quo
   const html = highlightIndonesianText('Dia berkata: "sabar"', "quot");
   assert.ok(!html.includes("<mark>quot</mark>"));
   assert.equal(html, "Dia berkata: &quot;sabar&quot;");
+});
+
+test("Mushaf digits and 3rd-party cross-check URLs format accurately", () => {
+  assert.equal(toArabicDigits(1), "١");
+  assert.equal(toArabicDigits(255), "٢٥٥");
+  const links = buildVerseCheckLinks(1, 5);
+  assert.equal(links.length, 4);
+  assert.equal(
+    links.find((l) => l.id === "kemenag").url,
+    "https://quran.kemenag.go.id/quran/per-ayat/surah/1?from=5&to=5"
+  );
+  assert.equal(
+    links.find((l) => l.id === "qac").url,
+    "https://corpus.quran.com/wordbyword.jsp?chapter=1&verse=5"
+  );
+  assert.equal(links.find((l) => l.id === "qurancom").url, "https://quran.com/1/5");
+  assert.equal(links.find((l) => l.id === "tanzil").url, "https://tanzil.net/#1:5");
+  assert.equal(
+    buildRootCheckUrl("$kr"),
+    "https://corpus.quran.com/qurandictionary.jsp?q=%24kr"
+  );
 });

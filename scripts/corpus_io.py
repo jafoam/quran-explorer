@@ -22,6 +22,12 @@ TANZIL_ID_FILENAME = "tanzil-id-indonesian.txt"
 TANZIL_ID_URL = "https://tanzil.net/trans/id.indonesian"
 TANZIL_ID_SHA256 = "70428e875c50c3c42d3829654d2bd386e146f0fa68cc20c34fdd4ea3b53e21a8"
 
+HAFS_FONT_FILENAME = "UthmanicHafs.woff2"
+HAFS_FONT_URL = (
+    "https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2"
+)
+HAFS_FONT_SHA256 = "8c00e7a7d5f773bcfb1642fdcfba505dbd81975fef39f14718827a32d075020c"
+
 WAQF_MARKS = frozenset({"ۛ", "ۖ", "ۗ", "ۚ", "ۙ", "۞", "ۘ", "۩", "ۜ"})
 
 _ARABIC_MARKS_RE = re.compile(r"[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED]")
@@ -79,6 +85,16 @@ def ensure_external_file(
             f"{label}: failed to download from {url} ({exc}). "
             f"Download manually and place the verbatim file at {dest}."
         ) from exc
+
+
+def ensure_hafs_font(raw_dir: Path) -> Path:
+    """Ensure KFGQPC Uthmanic Script HAFS woff2 font is cached verbatim in `raw_dir`."""
+    return ensure_external_file(
+        raw_dir / HAFS_FONT_FILENAME,
+        HAFS_FONT_URL,
+        HAFS_FONT_SHA256,
+        "KFGQPC Uthmanic Script HAFS font",
+    )
 
 
 def normalize_arabic(text: str) -> str:

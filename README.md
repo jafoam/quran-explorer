@@ -32,4 +32,5 @@ Kode sumber project ini berlisensi **GNU GPL-3.0** (lihat [LICENSE](LICENSE)). P
 - **Terjemahan Bahasa Indonesia**: Kementerian Agama Republik Indonesia, didistribusikan melalui [Tanzil Project](https://tanzil.net/trans/) (`id.indonesian`) untuk penggunaan non-komersial.
 - **Teks Arab Imla'i**: [Tanzil Project](https://tanzil.net) (`quran-simple.txt`).
 - **Morfologi Al-Qur'an (Akar Kata, Lemma, POS)**: [Quranic Arabic Corpus v0.4](https://corpus.quran.com) © 2011 Kais Dukes, University of Leeds (GNU GPL, disimpan verbatim di `data/raw/quranic-corpus-morphology-0.4.txt`).
+- **Font Mushaf Utsmani**: [KFGQPC Uthmanic Script HAFS](https://fonts.qurancomplex.gov.sa/) (King Fahd Glorious Quran Printing Complex, diunduh lokal ke `web/data/UthmanicHafs.woff2` oleh `scripts/build_data.py` dan di-gitignore).
 - **Metadata Surah & Topik**: Dataset lokal terstruktur (`data/raw/The Quran Dataset.csv` hanya diambil metadata struktural & teks Arab Uthmani tanpa terjemahan Inggris; `data/raw/datasetalquran.xlsx` untuk 15 label topik bernama).

@@ -7,7 +7,7 @@ import {
   findLexiconMatches,
   getVerseHighlightSpans,
 } from "./engine.js";
-import { escapeHtml, renderVerseList } from "./verse-panel.js";
+import { buildRootCheckUrl, escapeHtml, renderVerseList } from "./verse-panel.js";
 
 function buildHighlightAndReasonMaps(tokenRows, hasReason = false) {
   const verseIds = [];
@@ -202,7 +202,10 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
             <div class="term-panel-head">
               <div>
                 <strong>${escapeHtml(term.label)}</strong>
-                <div class="ac-meta">Akar: ${escapeHtml(term.root_bw)} · Lemma: ${escapeHtml(term.lemma_bw.join(", "))}</div>
+                <div class="ac-meta">
+                  Akar: ${escapeHtml(term.root_bw)} · Lemma: ${escapeHtml(term.lemma_bw.join(", "))} ·
+                  <a class="crosscheck-link" href="${escapeHtml(buildRootCheckUrl(term.root_bw))}" target="_blank" rel="noopener">Cek di QAC ↗</a>
+                </div>
               </div>
               <span class="term-ar-lg" dir="rtl" lang="ar">${escapeHtml(term.ar)}</span>
             </div>
@@ -380,6 +383,8 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
 
     const entryA = cmp.termA.entry;
     const entryB = cmp.termB.entry;
+    const rootBwA = local.compareMode === "root" ? entryA.bw : state.rootById.get(entryA.root_id)?.bw;
+    const rootBwB = local.compareMode === "root" ? entryB.bw : state.rootById.get(entryB.root_id)?.bw;
     const maxTok = Math.max(1, cmp.termA.tokenCount, cmp.termB.tokenCount);
 
     body.innerHTML = `
@@ -412,7 +417,10 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
         <div class="layers-grid">
           <div class="term-panel">
             <div class="term-panel-head">
-              <div><strong>Kata A · ${escapeHtml(entryA.latin)}</strong></div>
+              <div>
+                <strong>Kata A · ${escapeHtml(entryA.latin)}</strong>
+                ${rootBwA ? `<div class="ac-meta"><a class="crosscheck-link" href="${escapeHtml(buildRootCheckUrl(rootBwA))}" target="_blank" rel="noopener">Cek akar di QAC ↗</a></div>` : ""}
+              </div>
               <span class="term-ar-lg" dir="rtl" lang="ar">${escapeHtml(entryA.ar)}</span>
             </div>
             <div class="layer-row">
@@ -430,7 +438,10 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
 
           <div class="term-panel">
             <div class="term-panel-head">
-              <div><strong>Kata B · ${escapeHtml(entryB.latin)}</strong></div>
+              <div>
+                <strong>Kata B · ${escapeHtml(entryB.latin)}</strong>
+                ${rootBwB ? `<div class="ac-meta"><a class="crosscheck-link" href="${escapeHtml(buildRootCheckUrl(rootBwB))}" target="_blank" rel="noopener">Cek akar di QAC ↗</a></div>` : ""}
+              </div>
               <span class="term-ar-lg" dir="rtl" lang="ar">${escapeHtml(entryB.ar)}</span>
             </div>
             <div class="layer-row">

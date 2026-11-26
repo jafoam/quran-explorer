@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "KFGQPC Uthmanic Hafs";
+  src: url("data/UthmanicHafs.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg: #f7f6f2;
   --surface: #ffffff;
@@ -18,7 +26,7 @@
   --radius-md: 10px;
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
   --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", system-ui, sans-serif;
-  --font-ar: "Geeza Pro", "Al Nile", "Damascus", "Traditional Arabic", "Noto Naskh Arabic", "Amiri", serif;
+  --font-ar: "KFGQPC Uthmanic Hafs", "Geeza Pro", "Al Nile", "Damascus", "Traditional Arabic", serif;
 }
 
 *,
@@ -539,8 +547,8 @@ a:focus-visible,
 
 .graph-node-ar {
   font-family: var(--font-ar);
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 19px;
+  font-weight: 400;
   pointer-events: none;
 }
 
@@ -738,19 +746,27 @@ a:focus-visible,
 
 .ar-text {
   font-family: var(--font-ar);
-  font-size: 1.55rem;
-  line-height: 2.15;
+  font-size: 1.85rem;
+  font-weight: 400;
+  line-height: 2.35;
   direction: rtl;
   text-align: right;
-  color: #111111;
-  margin: 0 0 8px;
-  word-spacing: 2px;
+  color: #141413;
+  margin: 0 0 10px;
+  word-spacing: 3px;
+}
+
+.ayah-end {
+  color: var(--primary);
+  font-size: 1.45rem;
+  margin-inline-start: 6px;
+  white-space: nowrap;
 }
 
 .word-tok {
   display: inline;
-  padding: 1px 3px;
-  border-radius: 4px;
+  padding: 2px 5px;
+  border-radius: 5px;
 }
 
 .hl-primary {
@@ -787,6 +803,32 @@ a:focus-visible,
   flex-wrap: wrap;
   gap: 5px;
   margin-top: 8px;
+}
+
+.crosscheck-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--surface-muted);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.crosscheck-link {
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.crosscheck-link:hover {
+  text-decoration: underline;
+}
+
+.crosscheck-sep {
+  color: var(--border-strong);
 }
 
 .empty-state {
@@ -1048,7 +1090,9 @@ a:focus-visible,
 
 .kwic-before {
   font-family: var(--font-ar);
-  font-size: 1.3rem;
+  font-size: 1.55rem;
+  font-weight: 400;
+  line-height: 2.1;
   direction: rtl;
   text-align: left;
   color: var(--text-muted);
@@ -1056,10 +1100,11 @@ a:focus-visible,
 
 .kwic-match {
   font-family: var(--font-ar);
-  font-size: 1.4rem;
+  font-size: 1.65rem;
+  font-weight: 400;
+  line-height: 2.1;
   direction: rtl;
   text-align: center;
-  font-weight: 700;
   background: var(--primary-soft);
   color: #084c46;
   white-space: nowrap;
@@ -1067,7 +1112,9 @@ a:focus-visible,
 
 .kwic-after {
   font-family: var(--font-ar);
-  font-size: 1.3rem;
+  font-size: 1.55rem;
+  font-weight: 400;
+  line-height: 2.1;
   direction: rtl;
   text-align: right;
   color: var(--text-muted);
@@ -1134,6 +1181,7 @@ a:focus-visible,
   }
 
   .ar-text {
-    font-size: 1.4rem;
+    font-size: 1.6rem;
+    line-height: 2.25;
   }
 }

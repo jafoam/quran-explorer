@@ -10,7 +10,7 @@ import {
 import { renderGraph } from "./graph.js";
 import { initMiraclesView } from "./miracles-view.js";
 import { initExplorerView } from "./explorer-view.js";
-import { escapeHtml, renderVerseList } from "./verse-panel.js";
+import { buildRootCheckUrl, escapeHtml, renderVerseList } from "./verse-panel.js";
 
 const state = {
   meta: null,
@@ -110,6 +110,12 @@ function renderNetworkInspector() {
       ? `<button type="button" class="btn btn-sm btn-primary" id="btn-focus-node">Jadikan pusat jejaring</button>`
       : "";
 
+    const rootBwForCheck =
+      mode === "root" ? n.bw : state.rootById.get(state.lemmaById.get(n.id)?.root_id)?.bw;
+    const qacLinkHtml = rootBwForCheck
+      ? `<a class="crosscheck-link" href="${escapeHtml(buildRootCheckUrl(rootBwForCheck))}" target="_blank" rel="noopener">Cek kamus QAC ↗</a>`
+      : "";
+
     metaBox.innerHTML = `
       <div class="sel-header">
         <h3 class="sel-title">
@@ -123,6 +129,7 @@ function renderNetworkInspector() {
         <span>Total korpus: <strong>${n.count}</strong> token (${n.verseCount} ayat)</span>
         <span>Sesuai filter: <strong>${n.filteredVerseCount}</strong> ayat</span>
         <span>Makkiyah ${mecPct}% · Madaniyah ${100 - mecPct}%</span>
+        ${qacLinkHtml}
       </div>
       <div class="forms-strip">${formsHtml}</div>
     `;

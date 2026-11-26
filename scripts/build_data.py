@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from collections import Counter
 from datetime import datetime, timezone
@@ -13,7 +14,9 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.corpus_io import (
+    HAFS_FONT_FILENAME,
     QAC_FILENAME,
+    ensure_hafs_font,
     load_raw_corpus,
     normalize_arabic,
     split_uthmani_words,
@@ -71,6 +74,11 @@ ATTRIBUTIONS = [
         "name": "Morfologi Al-Qur'an — Quranic Arabic Corpus v0.4 (Kais Dukes, University of Leeds)",
         "url": "https://corpus.quran.com/",
         "license": "GNU GPL-3.0",
+    },
+    {
+        "name": "Font Mushaf Utsmani — KFGQPC Uthmanic Script HAFS (King Fahd Glorious Quran Printing Complex)",
+        "url": "https://fonts.qurancomplex.gov.sa/",
+        "license": "KFGQPC Uthmanic Script License (verbatim display)",
     },
 ]
 
@@ -355,11 +363,16 @@ def build_all(raw_dir: Path, out_dir: Path) -> dict[str, Path]:
         "attributions": ATTRIBUTIONS,
     }
 
+    hafs_src = ensure_hafs_font(raw_dir)
+    hafs_dst = out_dir / HAFS_FONT_FILENAME
+    shutil.copy2(hafs_src, hafs_dst)
+
     return {
         "meta": _write_json(out_dir / "meta.json", meta_out),
         "lexicon": _write_json(out_dir / "lexicon.json", {"roots": lex_roots, "lemmas": lex_lemmas}),
         "verses": _write_json(out_dir / "verses.json", verses_out),
         "miracles": _write_json(out_dir / "miracles.json", miracles_out),
+        "font_hafs": hafs_dst,
     }
 
 

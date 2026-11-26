@@ -3,6 +3,40 @@
  */
 
 const ARABIC_LETTER_RE = /[\u0621-\u064A\u0671]/;
+const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+
+export function toArabicDigits(num) {
+  return String(num).replace(/\d/g, (d) => ARABIC_DIGITS[Number(d)]);
+}
+
+export function buildVerseCheckLinks(surah, ayah) {
+  return [
+    {
+      id: "kemenag",
+      label: "Kemenag RI",
+      url: `https://quran.kemenag.go.id/quran/per-ayat/surah/${surah}?from=${ayah}&to=${ayah}`,
+    },
+    {
+      id: "qac",
+      label: "Corpus QAC",
+      url: `https://corpus.quran.com/wordbyword.jsp?chapter=${surah}&verse=${ayah}`,
+    },
+    {
+      id: "qurancom",
+      label: "Quran.com",
+      url: `https://quran.com/${surah}/${ayah}`,
+    },
+    {
+      id: "tanzil",
+      label: "Tanzil",
+      url: `https://tanzil.net/#${surah}:${ayah}`,
+    },
+  ];
+}
+
+export function buildRootCheckUrl(rootBw) {
+  return `https://corpus.quran.com/qurandictionary.jsp?q=${encodeURIComponent(rootBw || "")}`;
+}
 
 export function escapeHtml(str) {
   return String(str ?? "")
@@ -128,6 +162,13 @@ export function renderVerseList(containerEl, opts) {
           ? `<div class="reason-note">Dikecualikan: ${escapeHtml(reasons.join(" · "))}</div>`
           : "";
 
+      const checkLinksHtml = buildVerseCheckLinks(v.s, v.a)
+        .map(
+          (lnk) =>
+            `<a class="crosscheck-link" href="${escapeHtml(lnk.url)}" target="_blank" rel="noopener">${escapeHtml(lnk.label)} ↗</a>`
+        )
+        .join(`<span class="crosscheck-sep">·</span>`);
+
       card.innerHTML = `
         <div class="verse-meta">
           <span class="verse-ref">QS ${v.s}:${v.a} · ${escapeHtml(surah?.name_roman || "")}</span>
@@ -137,9 +178,13 @@ export function renderVerseList(containerEl, opts) {
           </div>
         </div>
         ${reasonHtml}
-        <p class="ar-text" dir="rtl" lang="ar">${renderArabicWords(v.ar || v.aw.join(" "), primarySet, secondarySet)}</p>
+        <p class="ar-text" dir="rtl" lang="ar">${renderArabicWords(v.ar || v.aw.join(" "), primarySet, secondarySet)}<span class="ayah-end" aria-hidden="true">﴿${toArabicDigits(v.a)}﴾</span></p>
         <p class="id-text">${highlightIndonesianText(v.id, textHighlight)}</p>
         ${topicsHtml}
+        <div class="crosscheck-row">
+          <span>Verifikasi sumber:</span>
+          ${checkLinksHtml}
+        </div>
       `;
       frag.appendChild(card);
     }
