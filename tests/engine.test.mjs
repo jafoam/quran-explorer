@@ -178,4 +178,11 @@ test("suggestTermsFromIndonesian maps everyday Indonesian words to Arabic roots"
   // Spelling aliases also work in Module 3 searchVerses
   const setanVerses = searchVerses(verses, lexicon, { query: "setan" });
   assert.ok(setanVerses.verseIds.length >= 70);
+
+  // Strict rootId filter for خيل excludes unrelated substring hits like نخيل (QS 2:266)
+  const xyl = lexicon.roots.find((r) => r.bw === "xyl");
+  const strictXyl = searchVerses(verses, lexicon, { rootId: xyl.id });
+  assert.equal(strictXyl.verseIds.length, 9);
+  const v2_266 = verses.find((v) => v.s === 2 && v.a === 266);
+  assert.ok(!strictXyl.verseIds.includes(v2_266.i));
 });

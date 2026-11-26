@@ -15,6 +15,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 export function initExplorerView(containerEl, state, { openInNetwork }) {
   const local = {
     query: "صبر",
+    rootId: null,
     revelation: "all",
     juz: null,
     surah: null,
@@ -258,7 +259,8 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
   function refresh() {
     // Distribution chart ignores active `surah` filter so all 114 surahs stay visible for clicking
     const baseRes = searchVerses(state.verses, state.lexicon, {
-      query: local.query,
+      query: local.rootId != null ? "" : local.query,
+      rootId: local.rootId,
       revelation: local.revelation,
       juz: local.juz,
       surah: null,
@@ -269,7 +271,8 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
 
     const res = local.surah
       ? searchVerses(state.verses, state.lexicon, {
-          query: local.query,
+          query: local.rootId != null ? "" : local.query,
+          rootId: local.rootId,
           revelation: local.revelation,
           juz: local.juz,
           surah: local.surah,
@@ -283,14 +286,15 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
       ? `Disaring ke QS ${local.surah}. ${state.surahsByNo.get(local.surah)?.name_roman || ""}: ${res.verseIds.length} ayat (dari total ${baseRes.verseIds.length} ayat di ${activeSurahCount} surah).`
       : `${baseRes.verseIds.length} ayat cocok tersebar di ${activeSurahCount} surah · Klik batang surah untuk menyaring.`;
 
-    if (res.matchedRoot) {
+    const activeRoot = local.rootId != null ? state.rootById.get(local.rootId) : res.matchedRoot;
+    if (activeRoot) {
       rootHint.innerHTML = `
-        <span class="tag tag-meccan">Akar terdeteksi: <span dir="rtl" lang="ar">${escapeHtml(res.matchedRoot.ar)}</span> (${escapeHtml(res.matchedRoot.latin)}) · ${res.matchedRoot.count} token</span>
-        <a class="btn btn-sm" href="${escapeHtml(buildRootCheckUrl(res.matchedRoot.bw))}" target="_blank" rel="noopener">Cek di QAC ↗</a>
+        <span class="tag tag-meccan">Akar ${local.rootId != null ? "dipilih" : "terdeteksi"}: <span dir="rtl" lang="ar">${escapeHtml(activeRoot.ar)}</span> (${escapeHtml(activeRoot.latin)}) · ${activeRoot.count} token</span>
+        <a class="btn btn-sm" href="${escapeHtml(buildRootCheckUrl(activeRoot.bw))}" target="_blank" rel="noopener">Cek di QAC ↗</a>
         <button type="button" class="btn btn-sm" id="exp-open-root-net">Lihat di Jejaring</button>
       `;
       rootHint.querySelector("#exp-open-root-net").addEventListener("click", () => {
-        openInNetwork("root", [res.matchedRoot.id]);
+        openInNetwork("root", [activeRoot.id]);
       });
     } else if (local.query.trim().length >= 3 && !/[\u0600-\u06FF]/.test(local.query)) {
       const idSug = suggestTermsFromIndonesian(state.verses, state.lexicon, local.query, "root", 3);
@@ -298,7 +302,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
         const chipsHtml = idSug.suggestions
           .map(
             (s) => `
-            <button type="button" class="btn btn-sm" data-exp-pick-root="${escapeHtml(s.entry.ar)}" title="Cari akar ${escapeHtml(s.entry.ar)} (${s.coocCount}/${idSug.matchedVerses} ayat)">
+            <button type="button" class="btn btn-sm" data-exp-pick-root="${escapeHtml(s.entry.ar)}" data-exp-pick-root-id="${s.entry.id}" title="Filter khusus akar QAC ${escapeHtml(s.entry.ar)} (${s.coocCount}/${idSug.matchedVerses} ayat)">
               <span dir="rtl" lang="ar" style="font-family:var(--font-ar);font-size:1.15rem">${escapeHtml(s.entry.ar)}</span>
               <span>(${s.coocCount}/${idSug.matchedVerses})</span>
             </button>`
@@ -312,6 +316,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
         `;
         rootHint.querySelectorAll("[data-exp-pick-root]").forEach((btn) => {
           btn.addEventListener("click", () => {
+            local.rootId = Number(btn.dataset.expPickRootId);
             local.query = btn.dataset.expPickRoot;
             queryInput.value = local.query;
             refresh();
@@ -347,6 +352,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
   queryInput.addEventListener("input", () => {
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
+      local.rootId = null;
       local.query = queryInput.value;
       refresh();
     }, 120);
@@ -380,6 +386,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
 
   containerEl.querySelectorAll("[data-exp-sample]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      local.rootId = null;
       local.query = btn.dataset.expSample;
       queryInput.value = local.query;
       refresh();
