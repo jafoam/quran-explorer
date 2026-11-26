@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {
+  normalizeArabic,
+  findLexiconMatches,
+  buildCooccurrenceGraph,
+  compareTerms,
+  searchVerses,
+  buildConcordance,
+  buildSurahDistribution,
+} from "../web/js/engine.js";
+
+const meta = JSON.parse(fs.readFileSync("web/data/meta.json", "utf8"));
+const lexicon = JSON.parse(fs.readFileSync("web/data/lexicon.json", "utf8"));
+const verses = JSON.parse(fs.readFileSync("web/data/verses.json", "utf8"));
+
+test("search normalization handles harakat, hamza, Indonesian, and empty results", () => {
+  assert.equal(normalizeArabic("إِيَّاكَ نَعْبُدُ"), "اياك نعبد");
+  assert.equal(normalizeArabic("ٱلصَّلَوٰةَ وَٱلْحَيَوٰةَ"), "الصلوه والحيوه");
+  const r1 = searchVerses(verses, lexicon, { query: "صبر" });
+  const r2 = searchVerses(verses, lexicon, { query: "الصَّابِرِينَ" });
+  const rId = searchVerses(verses, lexicon, { query: "bersyukur" });
+  assert.ok(r1.verseIds.length >= 80, `expected >=80 sabr verses, got ${r1.verseIds.length}`);
+  assert.ok(r2.verseIds.length > 0);
+  assert.ok(rId.verseIds.length >= 20);
+  const empty = searchVerses(verses, lexicon, { query: "zzzz_tidak_ada_123" });
+  assert.deepEqual(empty.verseIds, []);
+});
+
+test("findLexiconMatches resolves Arabic, Latin, and Buckwalter queries", () => {
+  const byAr = findLexiconMatches(lexicon, "صبر", "root", 5);
+  const byLatin = findLexiconMatches(lexicon, "sbr", "root", 5);
+  assert.equal(byAr[0].bw, "Sbr");
+  assert.ok(byLatin.some((r) => r.bw === "Sbr"));
+});
+
+test("graph keeps queried ultra-common target when hideUltraCommon is true", () => {
+  const allah = lexicon.roots.find((r) => r.bw === "Alh");
+  const g = buildCooccurrenceGraph(verses, lexicon, {
+    targetIds: [allah.id],
+    mode: "root",
+    topN: 10,
+    hideUltraCommon: true,
+  });
+  assert.ok(g.nodes.some((n) => n.id === allah.id && n.isTarget));
+  assert.ok(g.edges.length > 0);
+  assert.ok(g.edges.every((e) => e.verseIds.length === e.weight));
+  // Non-target ultra-common nodes (like qwl/kwn) should be hidden
+  const qwl = lexicon.roots.find((r) => r.bw === "qwl");
+  assert.ok(!g.nodes.some((n) => n.id === qwl.id));
+});
+
+test("cooccurrence for Sabr-Shukr-Taawun produces valid edges and verse lists", () => {
+  const ids = ["Sbr", "$kr", "Ewn"].map((bw) => lexicon.roots.find((r) => r.bw === bw).id);
+  const g = buildCooccurrenceGraph(verses, lexicon, {
+    targetIds: ids,
+    mode: "root",
+    topN: 12,
+    hideUltraCommon: true,
+  });
+  assert.equal(g.nodes.filter((n) => n.isTarget).length, 3);
+  assert.ok(g.edges.length > 0);
+  assert.ok(g.edges.every((e) => e.source !== e.target));
+  assert.ok(g.edges.every((e) => e.verseIds.length === e.weight && e.weight > 0));
+});
+
+test("compareTerms computes exact intersection and surah distribution", () => {
+  const sbr = lexicon.roots.find((r) => r.bw === "Sbr").id;
+  const skr = lexicon.roots.find((r) => r.bw === "$kr").id;
+  const cmp = compareTerms(verses, lexicon, { idA: sbr, idB: skr, mode: "root" });
+  assert.ok(cmp.sharedVerseIds.length >= 4); // includes صبار شكور (14:5, 31:31, 34:19, 42:33)
+  const dist = buildSurahDistribution(verses, cmp.sharedVerseIds, meta.surahs);
+  assert.equal(dist.length, 114);
+  assert.equal(
+    dist.reduce((acc, s) => acc + s.count, 0),
+    cmp.sharedVerseIds.length
+  );
+});
+
+test("concordance handles multi-word Uthmani span on 37:130", () => {
+  const v = verses.find((x) => x.s === 37 && x.a === 130);
+  const rows = buildConcordance(v, [2, 3], 3);
+  assert.equal(rows.length, 1);
+  assert.ok(rows[0].match.includes("يَاسِينَ"));
+  assert.ok(rows[0].before.includes("سَلَٰمٌ"));
+});

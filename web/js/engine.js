@@ -1,0 +1,502 @@
+/**
+ * Pure client-side query, co-occurrence graph, comparison, and RTL concordance engine.
+ * Zero DOM dependencies — tested directly under Node.js (`node --test tests/engine.test.mjs`).
+ */
+
+const ARABIC_MARKS_RE = /[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g;
+const ALIF_RE = /[أإآٱ]/g;
+const HAS_ARABIC_RE = /[\u0600-\u06FF]/;
+
+const _lexCache = new WeakMap();
+
+function getLexiconIndex(lexicon) {
+  let cached = _lexCache.get(lexicon);
+  if (cached) return cached;
+
+  const rootById = new Map();
+  const rootByNormAr = new Map();
+  const rootByLatin = new Map();
+  for (const r of lexicon.roots) {
+    rootById.set(r.id, r);
+    const normAr = normalizeArabic(r.ar);
+    if (!rootByNormAr.has(normAr)) rootByNormAr.set(normAr, r);
+    if (r.latin && !rootByLatin.has(r.latin)) rootByLatin.set(r.latin, r);
+  }
+
+  const lemmaById = new Map();
+  for (const l of lexicon.lemmas) {
+    lemmaById.set(l.id, l);
+  }
+
+  cached = { rootById, rootByNormAr, rootByLatin, lemmaById };
+  _lexCache.set(lexicon, cached);
+  return cached;
+}
+
+export function normalizeArabic(text) {
+  if (!text) return "";
+  return text
+    .replace(ARABIC_MARKS_RE, "")
+    .replace(ALIF_RE, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+export function findLexiconMatches(lexicon, query, mode = "root", limit = 12) {
+  const entries = mode === "lemma" ? lexicon.lemmas : lexicon.roots;
+  const raw = (query || "").trim();
+  if (!raw) {
+    return entries.filter((e) => !e.ultra_common).slice(0, limit);
+  }
+
+  const qAr = normalizeArabic(raw);
+  const qLow = raw.toLowerCase();
+  const scored = [];
+
+  for (const entry of entries) {
+    const eAr = normalizeArabic(entry.ar);
+    const eLat = (entry.latin || "").toLowerCase();
+    let tier = -1;
+
+    if (eAr === qAr || entry.bw === raw || eLat === qLow) {
+      tier = 0;
+    } else if (
+      (qAr && eAr.startsWith(qAr)) ||
+      (qLow && eLat.startsWith(qLow)) ||
+      entry.forms?.some((f) => qAr && normalizeArabic(f.ar).startsWith(qAr))
+    ) {
+      tier = 1;
+    } else if (
+      (qAr && eAr.includes(qAr)) ||
+      (qLow && eLat.includes(qLow)) ||
+      entry.forms?.some((f) => qAr && normalizeArabic(f.ar).includes(qAr))
+    ) {
+      tier = 2;
+    }
+
+    if (tier !== -1) {
+      scored.push({ entry, tier });
+    }
+  }
+
+  scored.sort((a, b) => a.tier - b.tier || b.entry.count - a.entry.count);
+  return scored.slice(0, limit).map((s) => s.entry);
+}
+
+export function getVerseHighlightSpans(versesById, verseIds, termId, mode = "root") {
+  const tokenIdx = mode === "lemma" ? 2 : 1;
+  const map = new Map();
+  for (const vid of verseIds) {
+    const v = versesById.get(vid);
+    if (!v) continue;
+    const indices = new Set();
+    for (const tk of v.tk) {
+      if (tk[tokenIdx] === termId) {
+        for (const wi of tk[0]) indices.add(wi);
+      }
+    }
+    if (indices.size > 0) {
+      map.set(vid, Array.from(indices).sort((a, b) => a - b));
+    }
+  }
+  return map;
+}
+
+export function buildCooccurrenceGraph(verses, lexicon, opts) {
+  const {
+    targetIds = [],
+    mode = "root",
+    topN = 12,
+    hideUltraCommon = true,
+    revelation = "all",
+    topicId = null,
+  } = opts || {};
+
+  const { rootById, lemmaById } = getLexiconIndex(lexicon);
+  const entryById = mode === "lemma" ? lemmaById : rootById;
+  const tokenIdx = mode === "lemma" ? 2 : 1;
+
+  const orderedTargets = [];
+  const targetSet = new Set();
+  for (const id of targetIds) {
+    if (entryById.has(id) && !targetSet.has(id)) {
+      targetSet.add(id);
+      orderedTargets.push(id);
+    }
+  }
+
+  if (orderedTargets.length === 0) {
+    return { nodes: [], edges: [], matchedVerseIds: [] };
+  }
+
+  const matchedVerseSet = new Set();
+  const termVerseSets = new Map();
+  const neighborVerseSets = new Map();
+  const edgeVerseSets = new Map();
+
+  for (const tid of orderedTargets) {
+    termVerseSets.set(tid, new Set());
+  }
+
+  for (const v of verses) {
+    if (revelation !== "all" && v.r !== revelation) continue;
+    if (topicId != null && !v.tp.includes(topicId)) continue;
+
+    const termsInVerse = new Set();
+    for (const tk of v.tk) {
+      const id = tk[tokenIdx];
+      if (id >= 0) termsInVerse.add(id);
+    }
+
+    const presentTargets = [];
+    for (const tid of orderedTargets) {
+      if (termsInVerse.has(tid)) presentTargets.push(tid);
+    }
+    if (presentTargets.length === 0) continue;
+
+    matchedVerseSet.add(v.i);
+    for (const tid of presentTargets) {
+      termVerseSets.get(tid).add(v.i);
+    }
+
+    for (const tid of presentTargets) {
+      for (const otherId of termsInVerse) {
+        if (otherId === tid) continue;
+        const otherEntry = entryById.get(otherId);
+        if (!otherEntry) continue;
+        if (hideUltraCommon && !targetSet.has(otherId) && otherEntry.ultra_common) {
+          continue;
+        }
+
+        const a = tid < otherId ? tid : otherId;
+        const b = tid < otherId ? otherId : tid;
+        const edgeKey = `${a}-${b}`;
+        let eSet = edgeVerseSets.get(edgeKey);
+        if (!eSet) {
+          eSet = new Set();
+          edgeVerseSets.set(edgeKey, eSet);
+        }
+        eSet.add(v.i);
+
+        if (!targetSet.has(otherId)) {
+          let nSet = neighborVerseSets.get(otherId);
+          if (!nSet) {
+            nSet = new Set();
+            neighborVerseSets.set(otherId, nSet);
+          }
+          nSet.add(v.i);
+        }
+      }
+    }
+  }
+
+  // Rank neighbors by shared verse count with target set, tie-breaking by overall frequency
+  const rankedNeighbors = Array.from(neighborVerseSets.entries())
+    .sort((a, b) => {
+      const diff = b[1].size - a[1].size;
+      if (diff !== 0) return diff;
+      return (entryById.get(b[0])?.count || 0) - (entryById.get(a[0])?.count || 0);
+    })
+    .slice(0, topN)
+    .map(([id]) => id);
+
+  const keepSet = new Set([...orderedTargets, ...rankedNeighbors]);
+  const nodes = [];
+
+  for (const id of keepSet) {
+    const entry = entryById.get(id);
+    const isTarget = targetSet.has(id);
+    const vSet = isTarget ? termVerseSets.get(id) : neighborVerseSets.get(id);
+    const vIds = vSet ? Array.from(vSet).sort((a, b) => a - b) : [];
+    nodes.push({
+      id: entry.id,
+      bw: entry.bw,
+      ar: entry.ar,
+      latin: entry.latin,
+      count: entry.count,
+      verseCount: entry.verse_count,
+      filteredVerseCount: vIds.length,
+      meccan: entry.meccan,
+      medinan: entry.medinan,
+      ultraCommon: entry.ultra_common,
+      forms: entry.forms || [],
+      isTarget,
+      targetIndex: isTarget ? orderedTargets.indexOf(id) : -1,
+      verseIds: vIds,
+    });
+  }
+
+  const edges = [];
+  for (const [edgeKey, vSet] of edgeVerseSets.entries()) {
+    const [aStr, bStr] = edgeKey.split("-");
+    const source = Number(aStr);
+    const target = Number(bStr);
+    if (!keepSet.has(source) || !keepSet.has(target)) continue;
+    const verseIds = Array.from(vSet).sort((a, b) => a - b);
+    edges.push({
+      key: edgeKey,
+      source,
+      target,
+      weight: verseIds.length,
+      verseIds,
+      isTargetPair: targetSet.has(source) && targetSet.has(target),
+    });
+  }
+  edges.sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key));
+
+  const matchedVerseIds = Array.from(matchedVerseSet).sort((a, b) => a - b);
+  return { nodes, edges, matchedVerseIds };
+}
+
+export function compareTerms(verses, lexicon, opts) {
+  const { idA, idB, mode = "root" } = opts;
+  const { rootById, lemmaById } = getLexiconIndex(lexicon);
+  const entryById = mode === "lemma" ? lemmaById : rootById;
+  const tokenIdx = mode === "lemma" ? 2 : 1;
+
+  const entryA = entryById.get(idA);
+  const entryB = entryById.get(idB);
+  if (!entryA || !entryB) {
+    throw new Error(`Invalid term id(s): ${idA}, ${idB}`);
+  }
+
+  const verseIdsA = [];
+  const verseIdsB = [];
+  const sharedVerseIds = [];
+  const surahCountsA = new Array(114).fill(0);
+  const surahCountsB = new Array(114).fill(0);
+  let tokenCountA = 0;
+  let tokenCountB = 0;
+  let meccanA = 0;
+  let medinanA = 0;
+  let meccanB = 0;
+  let medinanB = 0;
+
+  for (const v of verses) {
+    let hitA = 0;
+    let hitB = 0;
+    for (const tk of v.tk) {
+      if (tk[tokenIdx] === idA) hitA++;
+      if (tk[tokenIdx] === idB) hitB++;
+    }
+    if (hitA > 0) {
+      tokenCountA += hitA;
+      verseIdsA.push(v.i);
+      surahCountsA[v.s - 1]++;
+      if (v.r === "M") meccanA++;
+      else medinanA++;
+    }
+    if (hitB > 0) {
+      tokenCountB += hitB;
+      verseIdsB.push(v.i);
+      surahCountsB[v.s - 1]++;
+      if (v.r === "M") meccanB++;
+      else medinanB++;
+    }
+    if (hitA > 0 && hitB > 0) {
+      sharedVerseIds.push(v.i);
+    }
+  }
+
+  return {
+    termA: {
+      entry: entryA,
+      tokenCount: tokenCountA,
+      verseIds: verseIdsA,
+      meccanVerses: meccanA,
+      medinanVerses: medinanA,
+    },
+    termB: {
+      entry: entryB,
+      tokenCount: tokenCountB,
+      verseIds: verseIdsB,
+      meccanVerses: meccanB,
+      medinanVerses: medinanB,
+    },
+    sharedVerseIds,
+    surahCountsA,
+    surahCountsB,
+  };
+}
+
+export function searchVerses(verses, lexicon, opts = {}) {
+  const {
+    query = "",
+    rootId = null,
+    lemmaId = null,
+    revelation = "all",
+    juz = null,
+    surah = null,
+    topicId = null,
+  } = opts;
+
+  const { rootByNormAr, rootByLatin } = getLexiconIndex(lexicon);
+  const rawQuery = (query || "").trim();
+  const isArabicQuery = HAS_ARABIC_RE.test(rawQuery);
+  const qNormAr = isArabicQuery ? normalizeArabic(rawQuery) : "";
+  const qLow = rawQuery.toLowerCase();
+
+  let matchedRoot = null;
+  if (rootId == null && lemmaId == null && rawQuery) {
+    if (isArabicQuery && !qNormAr.includes(" ")) {
+      matchedRoot = rootByNormAr.get(qNormAr) || null;
+    } else if (!isArabicQuery && !qLow.includes(" ")) {
+      matchedRoot = rootByLatin.get(qLow) || null;
+    }
+  }
+
+  const verseIds = [];
+  const matchSpansByVerse = new Map();
+
+  for (const v of verses) {
+    if (revelation !== "all" && v.r !== revelation) continue;
+    if (juz != null && v.j !== juz) continue;
+    if (surah != null && v.s !== surah) continue;
+    if (topicId != null && !v.tp.includes(topicId)) continue;
+
+    if (rootId != null) {
+      const spans = new Set();
+      for (const tk of v.tk) {
+        if (tk[1] === rootId) {
+          for (const wi of tk[0]) spans.add(wi);
+        }
+      }
+      if (spans.size > 0) {
+        verseIds.push(v.i);
+        matchSpansByVerse.set(v.i, Array.from(spans).sort((a, b) => a - b));
+      }
+      continue;
+    }
+
+    if (lemmaId != null) {
+      const spans = new Set();
+      for (const tk of v.tk) {
+        if (tk[2] === lemmaId) {
+          for (const wi of tk[0]) spans.add(wi);
+        }
+      }
+      if (spans.size > 0) {
+        verseIds.push(v.i);
+        matchSpansByVerse.set(v.i, Array.from(spans).sort((a, b) => a - b));
+      }
+      continue;
+    }
+
+    if (!rawQuery) {
+      verseIds.push(v.i);
+      continue;
+    }
+
+    if (isArabicQuery) {
+      const spans = new Set();
+      if (matchedRoot) {
+        for (const tk of v.tk) {
+          if (tk[1] === matchedRoot.id) {
+            for (const wi of tk[0]) spans.add(wi);
+          }
+        }
+      }
+      if (qNormAr.includes(" ")) {
+        if (v.ap.includes(qNormAr)) {
+          const qWords = qNormAr.split(" ");
+          const normWords = v.aw.map((w) => normalizeArabic(w));
+          for (let idx = 0; idx <= normWords.length - qWords.length; idx++) {
+            let ok = true;
+            for (let k = 0; k < qWords.length; k++) {
+              if (!normWords[idx + k].includes(qWords[k])) {
+                ok = false;
+                break;
+              }
+            }
+            if (ok) {
+              for (let k = 0; k < qWords.length; k++) spans.add(idx + k);
+            }
+          }
+          verseIds.push(v.i);
+          if (spans.size > 0) {
+            matchSpansByVerse.set(v.i, Array.from(spans).sort((a, b) => a - b));
+          }
+        }
+      } else {
+        for (let wi = 0; wi < v.aw.length; wi++) {
+          if (normalizeArabic(v.aw[wi]).includes(qNormAr)) {
+            spans.add(wi);
+          }
+        }
+        if (spans.size > 0 || v.ap.includes(qNormAr)) {
+          verseIds.push(v.i);
+          if (spans.size > 0) {
+            matchSpansByVerse.set(v.i, Array.from(spans).sort((a, b) => a - b));
+          }
+        }
+      }
+    } else {
+      const idHit = v.id.toLowerCase().includes(qLow);
+      const spans = new Set();
+      if (matchedRoot) {
+        for (const tk of v.tk) {
+          if (tk[1] === matchedRoot.id) {
+            for (const wi of tk[0]) spans.add(wi);
+          }
+        }
+      }
+      if (idHit || spans.size > 0) {
+        verseIds.push(v.i);
+        if (spans.size > 0) {
+          matchSpansByVerse.set(v.i, Array.from(spans).sort((a, b) => a - b));
+        }
+      }
+    }
+  }
+
+  return { verseIds, matchSpansByVerse, matchedRoot };
+}
+
+export function buildConcordance(verse, highlightIndices, windowWords = 4) {
+  if (!verse || !highlightIndices || highlightIndices.length === 0) return [];
+  const sorted = Array.from(new Set(highlightIndices))
+    .filter((idx) => idx >= 0 && idx < verse.aw.length)
+    .sort((a, b) => a - b);
+  if (sorted.length === 0) return [];
+
+  // Group contiguous word indices (e.g. [2, 3] for QS 37:130) into single spans
+  const spans = [];
+  let start = sorted[0];
+  let end = sorted[0];
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] === end + 1) {
+      end = sorted[i];
+    } else {
+      spans.push([start, end]);
+      start = sorted[i];
+      end = sorted[i];
+    }
+  }
+  spans.push([start, end]);
+
+  return spans.map(([s, e]) => ({
+    before: verse.aw.slice(Math.max(0, s - windowWords), s).join(" "),
+    match: verse.aw.slice(s, e + 1).join(" "),
+    after: verse.aw.slice(e + 1, e + 1 + windowWords).join(" "),
+  }));
+}
+
+export function buildSurahDistribution(verses, verseIds, surahsMeta) {
+  const counts = new Array(114).fill(0);
+  const idSet = new Set(verseIds);
+  for (const v of verses) {
+    if (idSet.has(v.i)) {
+      counts[v.s - 1]++;
+    }
+  }
+  return surahsMeta.map((s) => ({
+    surah: s.no,
+    name: s.name_roman,
+    nameAr: s.name_ar,
+    revelation: s.revelation,
+    totalAyah: s.total_ayah,
+    count: counts[s.no - 1],
+  }));
+}
