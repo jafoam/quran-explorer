@@ -1,0 +1,17 @@
+# Archived experiments & local virtual environments
+archive/
+kafiya/
+
+# Raw corpus & generated web JSON bundles (rebuilt via scripts/build_data.py)
+data/raw/
+web/data/
+
+# Python & OS scratch
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+
+# Local agent workflow scratch
+.superpowers/
