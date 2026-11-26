@@ -1,0 +1,13 @@
+{
+  "name": "quran-explorer",
+  "compatibility_date": "2026-11-23",
+  "assets": {
+    "directory": "web"
+  },
+  "routes": [
+    {
+      "pattern": "quranexplor.zudd.in",
+      "custom_domain": true
+    }
+  ]
+}
