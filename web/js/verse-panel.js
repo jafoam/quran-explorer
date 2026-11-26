@@ -70,7 +70,8 @@ export function highlightIndonesianText(text, primaryQuery, secondaryQuery = nul
   if (all.length === 0) return escapeHtml(raw);
 
   const escaped = all.map((q) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const re = new RegExp(`(${escaped.join("|")})`, "gi");
+  // Word boundaries prevent partial mid-word matches like "hal" inside "shalat"
+  const re = new RegExp(`\\b(${escaped.join("|")})\\b`, "gi");
   let out = "";
   let last = 0;
   for (const m of raw.matchAll(re)) {

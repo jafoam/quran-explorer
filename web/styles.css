@@ -925,15 +925,14 @@ a:focus-visible,
   line-height: 1.6;
 }
 
-.id-text mark,
-.id-hl-primary {
+.id-text mark.id-hl-primary {
   background: #ccebe5;
   color: #084c46;
   padding: 0 3px;
   border-radius: 3px;
 }
 
-.id-hl-secondary {
+.id-text mark.id-hl-secondary {
   background: #fde68a;
   color: #78350f;
   padding: 0 3px;

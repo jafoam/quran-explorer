@@ -64,6 +64,8 @@ const ID_STOPWORDS = new Set([
   "kalian", "seseorang", "sesuatu", "daripada", "hingga", "sampai", "sehingga", "setelah",
   "sesudah", "sebelum", "selama", "sewaktu", "bila", "kalau", "seandainya", "meskipun",
   "walaupun", "sebagaimana", "begitu", "begini", "dulu", "dahulu", "nanti", "sekarang",
+  "hal", "sebahagian", "sebagian", "kali", "pihak", "demi", "tentu", "pasti", "perlu",
+  "mampu", "ingin", "hendak", "mau", "boleh", "masih", "sungguh", "benar", "pula",
 ]);
 
 const _idDfCache = new WeakMap();
