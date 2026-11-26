@@ -6,6 +6,7 @@ import {
   compareTerms,
   findLexiconMatches,
   getVerseHighlightSpans,
+  suggestTermsFromIndonesian,
 } from "./engine.js";
 import { buildRootCheckUrl, escapeHtml, renderVerseList } from "./verse-panel.js";
 
@@ -399,12 +400,12 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
           </div>
           <div class="field autocomplete-wrap">
             <label for="cmp-input-a">Kata A (Hijau): <strong>${escapeHtml(entryA.ar)}</strong> (${escapeHtml(entryA.latin)})</label>
-            <input id="cmp-input-a" type="search" autocomplete="off" placeholder="Ganti Kata A (Arab/Latin)..." />
+            <input id="cmp-input-a" type="search" autocomplete="off" placeholder="Ketik kata Indonesia (mis. matahari, kuda) atau Arab..." />
             <div id="cmp-menu-a" class="autocomplete-menu" hidden></div>
           </div>
           <div class="field autocomplete-wrap">
             <label for="cmp-input-b">Kata B (Kuning): <strong>${escapeHtml(entryB.ar)}</strong> (${escapeHtml(entryB.latin)})</label>
-            <input id="cmp-input-b" type="search" autocomplete="off" placeholder="Ganti Kata B (Arab/Latin)..." />
+            <input id="cmp-input-b" type="search" autocomplete="off" placeholder="Ketik kata Indonesia (mis. bulan, hujan) atau Arab..." />
             <div id="cmp-menu-b" class="autocomplete-menu" hidden></div>
           </div>
           <div>
@@ -502,21 +503,41 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
           menu.hidden = true;
           return;
         }
-        const matches = findLexiconMatches(state.lexicon, q, local.compareMode, 8);
+        const direct = findLexiconMatches(state.lexicon, q, local.compareMode, 5);
+        const idRes = suggestTermsFromIndonesian(state.verses, state.lexicon, q, local.compareMode, 5);
+        const items = [];
+        const seen = new Set();
+        if (idRes.matchedVerses > 0 && !/[\u0600-\u06FF]/.test(q)) {
+          for (const s of idRes.suggestions) {
+            if (!seen.has(s.entry.id)) {
+              seen.add(s.entry.id);
+              items.push({
+                entry: s.entry,
+                hint: `terkait "${q}" (${s.coocCount}/${idRes.matchedVerses} ayat) · ${s.entry.count}x`,
+              });
+            }
+          }
+        }
+        for (const m of direct) {
+          if (!seen.has(m.id)) {
+            seen.add(m.id);
+            items.push({ entry: m, hint: `${m.latin} · ${m.count}x` });
+          }
+        }
         menu.innerHTML = "";
-        if (matches.length === 0) {
-          menu.innerHTML = `<div class="ac-item"><span class="ac-meta">Tidak ditemukan di kamus ${local.compareMode === "lemma" ? "lemma" : "akar"}.</span></div>`;
+        if (items.length === 0) {
+          menu.innerHTML = `<div class="ac-item"><span class="ac-meta">Tidak ditemukan di kamus ${local.compareMode === "lemma" ? "lemma" : "akar"} maupun terjemahan.</span></div>`;
           menu.hidden = false;
           return;
         }
-        for (const m of matches) {
+        for (const { entry, hint } of items.slice(0, 8)) {
           const item = document.createElement("button");
           item.type = "button";
           item.className = "ac-item";
-          item.innerHTML = `<span class="ac-ar" dir="rtl" lang="ar">${escapeHtml(m.ar)}</span><span class="ac-meta">${escapeHtml(m.latin)} · ${m.count}x</span>`;
+          item.innerHTML = `<span class="ac-ar" dir="rtl" lang="ar">${escapeHtml(entry.ar)}</span><span class="ac-meta">${escapeHtml(hint)}</span>`;
           item.addEventListener("click", () => {
             menu.hidden = true;
-            onPick(m.id);
+            onPick(entry.id);
           });
           menu.appendChild(item);
         }

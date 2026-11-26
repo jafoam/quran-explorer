@@ -48,10 +48,12 @@ export function escapeHtml(str) {
 
 export function highlightIndonesianText(text, query) {
   const raw = String(text ?? "");
-  const q = (query || "").trim();
-  if (!q || /[\u0600-\u06FF]/.test(q) || q.length < 2) return escapeHtml(raw);
-  const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(escapedQ, "gi");
+  const terms = (Array.isArray(query) ? query : [query])
+    .map((q) => String(q || "").trim())
+    .filter((q) => q.length >= 2 && !/[\u0600-\u06FF]/.test(q));
+  if (terms.length === 0) return escapeHtml(raw);
+  const escaped = terms.map((q) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const re = new RegExp(escaped.join("|"), "gi");
   let out = "";
   let last = 0;
   for (const m of raw.matchAll(re)) {

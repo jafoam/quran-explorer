@@ -7,6 +7,47 @@ const ARABIC_MARKS_RE = /[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g
 const ALIF_RE = /[أإآٱ]/g;
 const HAS_ARABIC_RE = /[\u0600-\u06FF]/;
 
+// Spelling & common synonym aliases bridging everyday Indonesian to Kemenag RI wording
+const INDONESIAN_ALIASES = {
+  setan: ["syaitan", "syetan", "setan"],
+  syetan: ["syaitan", "syetan"],
+  salat: ["shalat", "sembahyang", "salat"],
+  sholat: ["shalat", "sembahyang"],
+  onta: ["unta"],
+  rizki: ["rezeki", "rizki"],
+  rejeki: ["rezeki"],
+  syurga: ["surga", "syurga"],
+  tobat: ["taubat", "tobat"],
+  ilmu: ["ilmu", "pengetahuan", "mengetahui"],
+  cinta: ["cinta", "kasih"],
+  marah: ["marah", "murka"],
+  sedih: ["sedih", "duka"],
+  damai: ["damai", "sejahtera"],
+  tidur: ["tidur", "kantuk"],
+  tolong: ["tolong", "bantu"],
+  kolaborasi: ["tolong-menolong"],
+  zakat: ["zakat"],
+  sedekah: ["sedekah", "shadaqah"],
+};
+
+function expandIndonesianTerms(rawQuery) {
+  const q = (rawQuery || "").trim().toLowerCase();
+  if (!q) return [];
+  return INDONESIAN_ALIASES[q] || [q];
+}
+
+function buildIndonesianRegex(terms) {
+  if (!terms || terms.length === 0) return null;
+  const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const alt = escaped.join("|");
+  // Match optional common Indonesian prefixes & suffixes while respecting word boundaries
+  // (e.g. "syukur" -> bersyukur/mensyukuri; "mimpi" excludes "pemimpin")
+  return new RegExp(
+    `\\b(?:ber|meng|meny|men|mem|me|di|ter|peng|peny|pen|pem|pe|ke)?(?:${alt})(?:nya|mu|ku|lah|kah|kan|i|an)?\\b`,
+    "i"
+  );
+}
+
 const _lexCache = new WeakMap();
 
 function getLexiconIndex(lexicon) {
@@ -83,6 +124,62 @@ export function findLexiconMatches(lexicon, query, mode = "root", limit = 12) {
 
   scored.sort((a, b) => a.tier - b.tier || b.entry.count - a.entry.count);
   return scored.slice(0, limit).map((s) => s.entry);
+}
+
+export function suggestTermsFromIndonesian(verses, lexicon, query, mode = "root", limit = 6) {
+  const raw = (query || "").trim();
+  if (!raw || raw.length < 3 || HAS_ARABIC_RE.test(raw)) {
+    return { matchedVerses: 0, matchedTerms: [], suggestions: [] };
+  }
+
+  const terms = expandIndonesianTerms(raw);
+  const pat = buildIndonesianRegex(terms);
+  const matched = [];
+  for (const v of verses) {
+    if (pat.test(v.id)) matched.push(v);
+  }
+  const M = matched.length;
+  if (M === 0) {
+    return { matchedVerses: 0, matchedTerms: terms, suggestions: [] };
+  }
+
+  const { rootById, lemmaById } = getLexiconIndex(lexicon);
+  const entryById = mode === "lemma" ? lemmaById : rootById;
+  const tokenIdx = mode === "lemma" ? 2 : 1;
+  const N = verses.length;
+
+  const cooc = new Map();
+  for (const v of matched) {
+    const seen = new Set();
+    for (const tk of v.tk) {
+      const id = tk[tokenIdx];
+      if (id >= 0 && !seen.has(id)) {
+        seen.add(id);
+        cooc.set(id, (cooc.get(id) || 0) + 1);
+      }
+    }
+  }
+
+  const scored = [];
+  for (const [id, c] of cooc.entries()) {
+    const entry = entryById.get(id);
+    if (!entry || entry.ultra_common) continue;
+    const df = entry.verse_count || 1;
+    if (M >= 4 && c < 2) continue;
+    const dice = (2 * c) / (M + df);
+    const pmi = Math.log2((c * N) / (M * df));
+    if (pmi <= 0) continue;
+    const recall = c / M;
+    const score = dice * pmi * (0.5 + recall);
+    scored.push({ entry, coocCount: c, score });
+  }
+
+  scored.sort((a, b) => b.score - a.score || b.coocCount - a.coocCount);
+  return {
+    matchedVerses: M,
+    matchedTerms: terms,
+    suggestions: scored.slice(0, limit),
+  };
 }
 
 export function getVerseHighlightSpans(versesById, verseIds, termId, mode = "root") {
@@ -443,7 +540,8 @@ export function searchVerses(verses, lexicon, opts = {}) {
         }
       }
     } else {
-      const idHit = v.id.toLowerCase().includes(qLow);
+      const idTerms = expandIndonesianTerms(rawQuery);
+      const idHit = idTerms.some((t) => v.id.toLowerCase().includes(t));
       const spans = new Set();
       if (matchedRoot) {
         for (const tk of v.tk) {
@@ -461,7 +559,8 @@ export function searchVerses(verses, lexicon, opts = {}) {
     }
   }
 
-  return { verseIds, matchSpansByVerse, matchedRoot };
+  const matchedIndonesianTerms = !isArabicQuery && rawQuery ? expandIndonesianTerms(rawQuery) : [];
+  return { verseIds, matchSpansByVerse, matchedRoot, matchedIndonesianTerms };
 }
 
 export function buildConcordance(verse, highlightIndices, windowWords = 4) {

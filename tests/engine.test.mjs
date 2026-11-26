@@ -4,6 +4,7 @@ import fs from "node:fs";
 import {
   normalizeArabic,
   findLexiconMatches,
+  suggestTermsFromIndonesian,
   buildCooccurrenceGraph,
   compareTerms,
   searchVerses,
@@ -151,4 +152,30 @@ test("Mushaf digits and 3rd-party cross-check URLs format accurately", () => {
     buildRootCheckUrl("$kr"),
     "https://corpus.quran.com/qurandictionary.jsp?q=%24kr"
   );
+});
+
+test("suggestTermsFromIndonesian maps everyday Indonesian words to Arabic roots", () => {
+  const kuda = suggestTermsFromIndonesian(verses, lexicon, "kuda", "root", 5);
+  assert.ok(kuda.matchedVerses >= 9, `expected >=9 kuda verses, got ${kuda.matchedVerses}`);
+  assert.equal(kuda.suggestions[0].entry.bw, "xyl");
+
+  const sabar = suggestTermsFromIndonesian(verses, lexicon, "sabar", "root", 5);
+  assert.equal(sabar.suggestions[0].entry.bw, "Sbr");
+
+  const syukur = suggestTermsFromIndonesian(verses, lexicon, "syukur", "root", 5);
+  assert.equal(syukur.suggestions[0].entry.bw, "$kr");
+
+  const setan = suggestTermsFromIndonesian(verses, lexicon, "setan", "root", 5);
+  assert.equal(setan.suggestions[0].entry.bw, "$Tn");
+
+  const hujan = suggestTermsFromIndonesian(verses, lexicon, "hujan", "root", 5);
+  assert.ok(hujan.suggestions.some((s) => s.entry.bw === "mTr" || s.entry.bw === "mwh"));
+
+  // Word-boundary guard: "mimpi" must not match "pemimpin"
+  const mimpi = suggestTermsFromIndonesian(verses, lexicon, "mimpi", "root", 5);
+  assert.ok(mimpi.matchedVerses > 0 && mimpi.matchedVerses < 25, `unexpected mimpi count: ${mimpi.matchedVerses}`);
+
+  // Spelling aliases also work in Module 3 searchVerses
+  const setanVerses = searchVerses(verses, lexicon, { query: "setan" });
+  assert.ok(setanVerses.verseIds.length >= 70);
 });

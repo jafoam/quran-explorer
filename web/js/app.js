@@ -6,6 +6,7 @@ import {
   buildCooccurrenceGraph,
   findLexiconMatches,
   getVerseHighlightSpans,
+  suggestTermsFromIndonesian,
 } from "./engine.js";
 import { renderGraph } from "./graph.js";
 import { initMiraclesView } from "./miracles-view.js";
@@ -352,20 +353,47 @@ function setupNetworkControls() {
       menu.hidden = true;
       return;
     }
-    const matches = findLexiconMatches(state.lexicon, q, state.network.mode, 10);
+    const mode = state.network.mode;
+    const directMatches = findLexiconMatches(state.lexicon, q, mode, 6);
+    const idRes = suggestTermsFromIndonesian(state.verses, state.lexicon, q, mode, 6);
+
+    const items = [];
+    const seen = new Set();
+    // Show Indonesian semantic suggestions first when the query matches Indonesian verses well
+    if (idRes.matchedVerses > 0 && !/[\u0600-\u06FF]/.test(q)) {
+      for (const s of idRes.suggestions) {
+        if (!seen.has(s.entry.id)) {
+          seen.add(s.entry.id);
+          items.push({
+            entry: s.entry,
+            hint: `terkait "${q}" (${s.coocCount}/${idRes.matchedVerses} ayat) · ${s.entry.count}x`,
+          });
+        }
+      }
+    }
+    for (const entry of directMatches) {
+      if (!seen.has(entry.id)) {
+        seen.add(entry.id);
+        items.push({
+          entry,
+          hint: `${entry.latin} · ${entry.count}x (${entry.verse_count} ayat)`,
+        });
+      }
+    }
+
     menu.innerHTML = "";
-    if (matches.length === 0) {
-      menu.innerHTML = `<div class="ac-item"><span class="ac-meta">Tidak ditemukan di kamus ${state.network.mode === "lemma" ? "lemma" : "akar"}.</span></div>`;
+    if (items.length === 0) {
+      menu.innerHTML = `<div class="ac-item"><span class="ac-meta">Tidak ditemukan untuk "${escapeHtml(q)}" di kamus ${mode === "lemma" ? "lemma" : "akar"} maupun terjemahan Kemenag RI.</span></div>`;
       menu.hidden = false;
       return;
     }
-    for (const entry of matches) {
+    for (const { entry, hint } of items.slice(0, 10)) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "ac-item";
       btn.innerHTML = `
         <span class="ac-ar" dir="rtl" lang="ar">${escapeHtml(entry.ar)}</span>
-        <span class="ac-meta">${escapeHtml(entry.latin)} · ${entry.count}x (${entry.verse_count} ayat)</span>
+        <span class="ac-meta">${escapeHtml(hint)}</span>
       `;
       btn.addEventListener("click", () => {
         if (!state.network.targetIds.includes(entry.id)) {

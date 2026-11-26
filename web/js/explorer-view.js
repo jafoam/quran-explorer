@@ -6,6 +6,7 @@ import {
   buildConcordance,
   buildSurahDistribution,
   searchVerses,
+  suggestTermsFromIndonesian,
 } from "./engine.js";
 import { buildRootCheckUrl, buildVerseCheckLinks, escapeHtml, renderVerseList } from "./verse-panel.js";
 
@@ -25,8 +26,8 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     <div class="control-bar">
       <div class="control-row control-row-filters">
         <div class="field" style="flex:2 1 280px">
-          <label for="exp-query">Cari kata Arab, akar (mis. صبر atau sbr), atau terjemahan Indonesia</label>
-          <input id="exp-query" type="search" value="${escapeHtml(local.query)}" placeholder="Ketik kata Arab, akar Latin, atau kata Indonesia..." />
+          <label for="exp-query">Cari kata Bahasa Indonesia (mis. kuda, hujan, sabar), kata Arab, atau akar</label>
+          <input id="exp-query" type="search" value="${escapeHtml(local.query)}" placeholder="Ketik kata biasa (kuda, hujan, surga, puasa) atau Arab..." />
         </div>
 
         <div class="field field-compact">
@@ -70,11 +71,11 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
       <div class="active-targets-row">
         <span class="active-targets-label">Contoh cepat:</span>
         <div class="preset-group" id="exp-examples">
-          ${["صبر", "شكر", "تعاون", "bersyukur", "sabar"]
+          ${["kuda", "hujan", "sabar", "bersyukur", "صبر", "تعاون"]
             .map((q) => `<button type="button" class="btn btn-sm" data-exp-sample="${escapeHtml(q)}">${escapeHtml(q)}</button>`)
             .join("")}
         </div>
-        <div id="exp-root-hint" style="display:flex;align-items:center;gap:8px;margin-left:auto"></div>
+        <div id="exp-root-hint" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto"></div>
       </div>
     </div>
 
@@ -291,6 +292,37 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
       rootHint.querySelector("#exp-open-root-net").addEventListener("click", () => {
         openInNetwork("root", [res.matchedRoot.id]);
       });
+    } else if (local.query.trim().length >= 3 && !/[\u0600-\u06FF]/.test(local.query)) {
+      const idSug = suggestTermsFromIndonesian(state.verses, state.lexicon, local.query, "root", 3);
+      if (idSug.suggestions.length > 0) {
+        const chipsHtml = idSug.suggestions
+          .map(
+            (s) => `
+            <button type="button" class="btn btn-sm" data-exp-pick-root="${escapeHtml(s.entry.ar)}" title="Cari akar ${escapeHtml(s.entry.ar)} (${s.coocCount}/${idSug.matchedVerses} ayat)">
+              <span dir="rtl" lang="ar" style="font-family:var(--font-ar);font-size:1.15rem">${escapeHtml(s.entry.ar)}</span>
+              <span>(${s.coocCount}/${idSug.matchedVerses})</span>
+            </button>`
+          )
+          .join("");
+        const topRoot = idSug.suggestions[0].entry;
+        rootHint.innerHTML = `
+          <span class="active-targets-label">Akar Arab terkait:</span>
+          ${chipsHtml}
+          <button type="button" class="btn btn-sm btn-primary" id="exp-open-top-net">Jejaring ${escapeHtml(topRoot.ar)}</button>
+        `;
+        rootHint.querySelectorAll("[data-exp-pick-root]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            local.query = btn.dataset.expPickRoot;
+            queryInput.value = local.query;
+            refresh();
+          });
+        });
+        rootHint.querySelector("#exp-open-top-net").addEventListener("click", () => {
+          openInNetwork("root", [topRoot.id]);
+        });
+      } else {
+        rootHint.innerHTML = "";
+      }
     } else {
       rootHint.innerHTML = "";
     }
@@ -306,7 +338,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
         title: local.query.trim() ? `Hasil pencarian "${local.query.trim()}"` : "Daftar Ayat",
         subtitle: `${res.verseIds.length} ayat`,
         highlightMap: res.matchSpansByVerse,
-        textHighlight: local.query,
+        textHighlight: res.matchedIndonesianTerms?.length ? res.matchedIndonesianTerms : local.query,
         pageSize: 25,
       });
     }
