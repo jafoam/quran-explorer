@@ -10,6 +10,7 @@ import {
   suggestTermsFromIndonesian,
 } from "./engine.js";
 import { buildRootCheckUrl, escapeHtml, renderVerseList } from "./verse-panel.js";
+import { getLang, localizeReason, localizeStudy, t } from "./i18n.js";
 
 function buildHighlightAndReasonMaps(tokenRows, hasReason = false) {
   const verseIds = [];
@@ -48,13 +49,13 @@ function buildHighlightAndReasonMaps(tokenRows, hasReason = false) {
 
 function headlineBadge(study) {
   return study.terms
-    .map((t) => {
-      const pop = t.layers.popular;
-      const lem = t.layers.lemma;
-      const root = t.layers.root;
-      if (pop) return `${t.label}: <strong>${pop.count}</strong> / ${lem.count}`;
-      if (study.id === "sabr_shukr_taawun") return `${t.label}: <strong>${root.count}</strong> akar`;
-      return `${t.label}: <strong>${lem.count}</strong>`;
+    .map((tItem) => {
+      const pop = tItem.layers.popular;
+      const lem = tItem.layers.lemma;
+      const root = tItem.layers.root;
+      if (pop) return `${tItem.label}: <strong>${pop.count}</strong> / ${lem.count}`;
+      if (study.id === "sabr_shukr_taawun") return `${tItem.label}: <strong>${root.count}</strong> ${escapeHtml(t("rootSuffix"))}`;
+      return `${tItem.label}: <strong>${lem.count}</strong>`;
     })
     .join(" · ");
 }
@@ -95,15 +96,15 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
     containerEl.innerHTML = `
       <div class="section-toolbar">
         <div>
-          <h2 class="section-heading">Lab Mukjizat &amp; Simetri Kata</h2>
-          <p class="section-desc">Audit 3 lapis (Filter Populer, Lemma Baku, Akar Penuh) — setiap angka dihitung otomatis dari QAC v0.4 dan dapat dicek hingga ke ayat aslinya.</p>
+          <h2 class="section-heading">${escapeHtml(t("miraclesHeading"))}</h2>
+          <p class="section-desc">${escapeHtml(t("miraclesDesc"))}</p>
         </div>
-        <div class="segmented" role="group" aria-label="Mode Lab Mukjizat">
+        <div class="segmented" role="group" aria-label="${escapeHtml(t("miraclesHeading"))}">
           <button type="button" class="seg-btn${local.subMode === "catalog" ? " is-active" : ""}" data-m-sub="catalog">
-            Katalog ${state.miracles.length} Studi
+            ${escapeHtml(t("catalogStudies", { n: state.miracles.length }))}
           </button>
           <button type="button" class="seg-btn${local.subMode === "compare" ? " is-active" : ""}" data-m-sub="compare">
-            Bandingkan 2 Kata Bebas
+            ${escapeHtml(t("compareTwoWords"))}
           </button>
         </div>
       </div>
@@ -126,8 +127,9 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
   }
 
   function renderCatalog(body) {
-    const study = state.miracles.find((s) => s.id === local.activeStudyId) || state.miracles[0];
-    if (!study) return;
+    const rawStudy = state.miracles.find((s) => s.id === local.activeStudyId) || state.miracles[0];
+    if (!rawStudy) return;
+    const study = localizeStudy(rawStudy);
     if (local.auditTermIdx >= study.terms.length) local.auditTermIdx = 0;
     const activeTerm = study.terms[local.auditTermIdx];
     if (
@@ -145,7 +147,8 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
     `;
 
     const listEl = body.querySelector("#study-list");
-    for (const s of state.miracles) {
+    for (const rawS of state.miracles) {
+      const s = localizeStudy(rawS);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `study-card${s.id === study.id ? " is-active" : ""}`;
@@ -168,7 +171,7 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
     const detailEl = body.querySelector("#study-detail");
     const maxCount = Math.max(
       1,
-      ...study.terms.map((t) => Math.max(t.layers.root.count, t.layers.lemma.count))
+      ...study.terms.map((tItem) => Math.max(tItem.layers.root.count, tItem.layers.lemma.count))
     );
 
     const panelsHtml = study.terms
@@ -182,14 +185,14 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
           ? `
             <div class="layer-row">
               <div class="layer-row-top">
-                <span><strong>Lapis 1 · Filter Populer</strong> (${escapeHtml(pop.rule_label)})</span>
-                <strong>${pop.count} token (${pop.verse_count} ayat)</strong>
+                <span><strong>${escapeHtml(t("layer1Title"))}</strong> (${escapeHtml(pop.rule_label)})</span>
+                <strong>${escapeHtml(t("tokenVerseStats", { tokens: pop.count, verses: pop.verse_count }))}</strong>
               </div>
               <div class="bar-track"><div class="bar-fill${barColor}" style="width:${Math.round((pop.count / maxCount) * 100)}%"></div></div>
               <div class="forms-strip" style="margin-top:6px">
-                <span class="tag tag-danger">Dikecualikan: ${pop.excluded_count}</span>
+                <span class="tag tag-danger">${escapeHtml(t("excludedTag", { n: pop.excluded_count }))}</span>
                 ${(pop.excluded_summary || [])
-                  .map((ex) => `<span class="tag">${escapeHtml(ex.reason)}: ${ex.count}</span>`)
+                  .map((ex) => `<span class="tag">${escapeHtml(localizeReason(ex.reason))}: ${ex.count}</span>`)
                   .join("")}
               </div>
             </div>
@@ -205,8 +208,8 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
               <div>
                 <strong>${escapeHtml(term.label)}</strong>
                 <div class="ac-meta">
-                  Akar: ${escapeHtml(term.root_bw)} · Lemma: ${escapeHtml(term.lemma_bw.join(", "))} ·
-                  <a class="crosscheck-link" href="${escapeHtml(buildRootCheckUrl(term.root_bw))}" target="_blank" rel="noopener">Cek di QAC ↗</a>
+                  ${escapeHtml(t("rootLemmaMeta", { root: term.root_bw, lemma: term.lemma_bw.join(", ") }))}
+                  <a class="crosscheck-link" href="${escapeHtml(buildRootCheckUrl(term.root_bw))}" target="_blank" rel="noopener">${escapeHtml(t("checkQac"))}</a>
                 </div>
               </div>
               <span class="term-ar-lg" dir="rtl" lang="ar">${escapeHtml(term.ar)}</span>
@@ -214,21 +217,21 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
             ${popRow}
             <div class="layer-row">
               <div class="layer-row-top">
-                <span><strong>Lapis 2 · Lemma Baku (QAC)</strong></span>
-                <strong>${lem.count} token (${lem.verse_count} ayat)</strong>
+                <span><strong>${escapeHtml(t("layer2Title"))}</strong></span>
+                <strong>${escapeHtml(t("tokenVerseStats", { tokens: lem.count, verses: lem.verse_count }))}</strong>
               </div>
               <div class="bar-track"><div class="bar-fill${barColor}" style="width:${Math.round((lem.count / maxCount) * 100)}%"></div></div>
             </div>
             <div class="layer-row">
               <div class="layer-row-top">
-                <span><strong>Lapis 3 · Akar Penuh (QAC)</strong></span>
-                <strong>${root.count} token (${root.verse_count} ayat)</strong>
+                <span><strong>${escapeHtml(t("layer3Title"))}</strong></span>
+                <strong>${escapeHtml(t("tokenVerseStats", { tokens: root.count, verses: root.verse_count }))}</strong>
               </div>
               <div class="bar-track"><div class="bar-fill is-muted" style="width:${Math.round((root.count / maxCount) * 100)}%"></div></div>
             </div>
             <div class="rev-split">
-              <span>Sebaran lemma: Makkiyah ${lem.meccan} (${mecPct}%)</span>
-              <span>Madaniyah ${lem.medinan} (${100 - mecPct}%)</span>
+              <span>${escapeHtml(t("lemmaSpread", { mec: lem.meccan, pct: mecPct }))}</span>
+              <span>${escapeHtml(t("medinanSpread", { med: lem.medinan, pct: 100 - mecPct }))}</span>
             </div>
           </div>
         `;
@@ -237,12 +240,12 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
 
     const termPickerHtml =
       study.terms.length > 1
-        ? `<div class="segmented" role="group" aria-label="Pilih kata untuk diaudit">
+        ? `<div class="segmented" role="group">
             ${study.terms
               .map(
-                (t, idx) => `
+                (tItem, idx) => `
               <button type="button" class="seg-btn${idx === local.auditTermIdx ? " is-active" : ""}" data-audit-term="${idx}">
-                ${escapeHtml(t.label)} (<span dir="rtl" lang="ar">${escapeHtml(t.ar)}</span>)
+                ${escapeHtml(tItem.label)} (<span dir="rtl" lang="ar">${escapeHtml(tItem.ar)}</span>)
               </button>`
               )
               .join("")}
@@ -253,20 +256,20 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
     if (activeTerm.layers.popular) {
       layerButtons.push({
         key: "popular",
-        label: `Masuk Filter Populer (${activeTerm.layers.popular.count})`,
+        label: t("auditTabPopular", { n: activeTerm.layers.popular.count }),
       });
       layerButtons.push({
         key: "excluded",
-        label: `Dikecualikan + Alasan (${activeTerm.layers.popular.excluded_count})`,
+        label: t("auditTabExcluded", { n: activeTerm.layers.popular.excluded_count }),
       });
     }
     layerButtons.push({
       key: "lemma",
-      label: `Semua Lemma (${activeTerm.layers.lemma.count})`,
+      label: t("auditTabLemma", { n: activeTerm.layers.lemma.count }),
     });
     layerButtons.push({
       key: "root",
-      label: `Semua Akar (${activeTerm.layers.root.count})`,
+      label: t("auditTabRoot", { n: activeTerm.layers.root.count }),
     });
 
     const formsRowsHtml = activeTerm.layers.lemma.forms
@@ -275,7 +278,7 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
         (f) => `
         <tr>
           <td dir="rtl" lang="ar" style="font-family:var(--font-ar);font-size:1.25rem;text-align:right">${escapeHtml(f.ar)}</td>
-          <td>${f.count} token</td>
+          <td>${escapeHtml(t("tokensUnit", { n: f.count }))}</td>
         </tr>`
       )
       .join("");
@@ -286,19 +289,19 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
           <h3 class="section-heading">${escapeHtml(study.title)}</h3>
           <p class="section-desc">${escapeHtml(study.summary)}</p>
         </div>
-        <button type="button" class="btn btn-sm" id="btn-open-study-net">Buka di Jejaring Kata</button>
+        <button type="button" class="btn btn-sm" id="btn-open-study-net">${escapeHtml(t("openInNetwork"))}</button>
       </div>
       <div class="methodology-box">
-        <strong>Catatan Metodologi (QAC v0.4):</strong> ${escapeHtml(study.methodology_note)}
+        <strong>${escapeHtml(t("methodologyNote"))}</strong> ${escapeHtml(study.methodology_note)}
       </div>
       <div class="layers-grid">${panelsHtml}</div>
 
       <details style="margin-bottom:12px">
         <summary style="cursor:pointer;font-size:0.86rem;font-weight:600;color:var(--primary)">
-          Lihat rincian bentuk kata (surface forms) lemma ${escapeHtml(activeTerm.label)} (${activeTerm.layers.lemma.forms.length} bentuk)
+          ${escapeHtml(t("surfaceFormsSummary", { label: activeTerm.label, n: activeTerm.layers.lemma.forms.length }))}
         </summary>
         <table class="forms-table">
-          <thead><tr><th style="text-align:right">Bentuk Arab</th><th>Frekuensi</th></tr></thead>
+          <thead><tr><th style="text-align:right">${escapeHtml(t("arabicFormCol"))}</th><th>${escapeHtml(t("frequencyCol"))}</th></tr></thead>
           <tbody>${formsRowsHtml}</tbody>
         </table>
       </details>
@@ -320,7 +323,7 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
     `;
 
     detailEl.querySelector("#btn-open-study-net").addEventListener("click", () => {
-      const rootIds = study.terms.map((t) => t.root_id).filter((id) => id >= 0);
+      const rootIds = study.terms.map((tItem) => tItem.root_id).filter((id) => id >= 0);
       openInNetwork("root", rootIds);
     });
 
@@ -345,28 +348,28 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
     let sliceTitle = "";
     if (local.auditLayer === "popular" && activeTerm.layers.popular) {
       tokenRows = activeTerm.layers.popular.tokens;
-      sliceTitle = `Audit Lapis 1 (Masuk Filter): ${activeTerm.label}`;
+      sliceTitle = t("auditSlicePopular", { label: activeTerm.label });
     } else if (local.auditLayer === "excluded" && activeTerm.layers.popular) {
       tokenRows = activeTerm.layers.popular.excluded_tokens;
       hasReason = true;
-      sliceTitle = `Audit Lapis 1 (Dikecualikan): ${activeTerm.label}`;
+      sliceTitle = t("auditSliceExcluded", { label: activeTerm.label });
     } else if (local.auditLayer === "lemma") {
       tokenRows = activeTerm.layers.lemma.tokens;
-      sliceTitle = `Audit Lapis 2 (Semua Lemma): ${activeTerm.label}`;
+      sliceTitle = t("auditSliceLemma", { label: activeTerm.label });
     } else {
       tokenRows = activeTerm.layers.root.tokens;
-      sliceTitle = `Audit Lapis 3 (Semua Akar): ${activeTerm.label}`;
+      sliceTitle = t("auditSliceRoot", { label: activeTerm.label });
     }
 
     const { verseIds, highlightMap, reasonMap } = buildHighlightAndReasonMaps(tokenRows, hasReason);
-    const idGloss = inferIndonesianGlossesForTerm(state.verses, state.lexicon, activeTerm.root_id, "root");
+    const idGloss = inferIndonesianGlossesForTerm(state.verses, state.lexicon, activeTerm.root_id, "root", 3, getLang());
     renderVerseList(auditBox, {
       versesById: state.versesById,
       verseIds,
       surahsByNo: state.surahsByNo,
       topicsById: state.topicsById,
       title: sliceTitle,
-      subtitle: `${tokenRows.length} token pada ${verseIds.length} ayat`,
+      subtitle: t("tokenOnVerses", { tokens: tokenRows.length, verses: verseIds.length }),
       highlightMap,
       reasonMap,
       textHighlight: idGloss,
@@ -395,24 +398,24 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
       <div class="control-bar">
         <div class="compare-controls">
           <div class="field field-compact">
-            <label>Mode Perbandingan</label>
+            <label>${escapeHtml(t("compareModeLabel"))}</label>
             <div class="segmented" role="group">
-              <button type="button" class="seg-btn${local.compareMode === "root" ? " is-active" : ""}" data-cmp-mode="root">Akar Kata</button>
-              <button type="button" class="seg-btn${local.compareMode === "lemma" ? " is-active" : ""}" data-cmp-mode="lemma">Lemma</button>
+              <button type="button" class="seg-btn${local.compareMode === "root" ? " is-active" : ""}" data-cmp-mode="root">${escapeHtml(t("rootLabel"))}</button>
+              <button type="button" class="seg-btn${local.compareMode === "lemma" ? " is-active" : ""}" data-cmp-mode="lemma">${escapeHtml(t("lemmaLabel"))}</button>
             </div>
           </div>
           <div class="field autocomplete-wrap">
-            <label for="cmp-input-a">Kata A (Hijau): <strong>${escapeHtml(entryA.ar)}</strong> (${escapeHtml(entryA.latin)})</label>
-            <input id="cmp-input-a" type="search" autocomplete="off" placeholder="Ketik kata Indonesia (mis. matahari, kuda) atau Arab..." />
+            <label for="cmp-input-a">${escapeHtml(t("wordALabel"))}: <strong>${escapeHtml(entryA.ar)}</strong> (${escapeHtml(entryA.latin)})</label>
+            <input id="cmp-input-a" type="search" autocomplete="off" placeholder="${escapeHtml(t("wordAPlaceholder"))}" />
             <div id="cmp-menu-a" class="autocomplete-menu" hidden></div>
           </div>
           <div class="field autocomplete-wrap">
-            <label for="cmp-input-b">Kata B (Kuning): <strong>${escapeHtml(entryB.ar)}</strong> (${escapeHtml(entryB.latin)})</label>
-            <input id="cmp-input-b" type="search" autocomplete="off" placeholder="Ketik kata Indonesia (mis. bulan, hujan) atau Arab..." />
+            <label for="cmp-input-b">${escapeHtml(t("wordBLabel"))}: <strong>${escapeHtml(entryB.ar)}</strong> (${escapeHtml(entryB.latin)})</label>
+            <input id="cmp-input-b" type="search" autocomplete="off" placeholder="${escapeHtml(t("wordBPlaceholder"))}" />
             <div id="cmp-menu-b" class="autocomplete-menu" hidden></div>
           </div>
           <div>
-            <button type="button" class="btn" id="btn-cmp-open-net">Buka di Jejaring</button>
+            <button type="button" class="btn" id="btn-cmp-open-net">${escapeHtml(t("openInNetworkShort"))}</button>
           </div>
         </div>
       </div>
@@ -422,55 +425,55 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
           <div class="term-panel">
             <div class="term-panel-head">
               <div>
-                <strong>Kata A · ${escapeHtml(entryA.latin)}</strong>
-                ${rootBwA ? `<div class="ac-meta"><a class="crosscheck-link" href="${escapeHtml(buildRootCheckUrl(rootBwA))}" target="_blank" rel="noopener">Cek akar di QAC ↗</a></div>` : ""}
+                <strong>A · ${escapeHtml(entryA.latin)}</strong>
+                ${rootBwA ? `<div class="ac-meta"><a class="crosscheck-link" href="${escapeHtml(buildRootCheckUrl(rootBwA))}" target="_blank" rel="noopener">${escapeHtml(t("checkRootQac"))}</a></div>` : ""}
               </div>
               <span class="term-ar-lg" dir="rtl" lang="ar">${escapeHtml(entryA.ar)}</span>
             </div>
             <div class="layer-row">
               <div class="layer-row-top">
-                <span>Frekuensi korpus</span>
-                <strong>${cmp.termA.tokenCount} token (${cmp.termA.verseIds.length} ayat)</strong>
+                <span>${escapeHtml(t("corpusFreq"))}</span>
+                <strong>${escapeHtml(t("tokenVerseStats", { tokens: cmp.termA.tokenCount, verses: cmp.termA.verseIds.length }))}</strong>
               </div>
               <div class="bar-track"><div class="bar-fill" style="width:${Math.round((cmp.termA.tokenCount / maxTok) * 100)}%"></div></div>
             </div>
             <div class="rev-split">
-              <span>Makkiyah: ${cmp.termA.meccanVerses} ayat</span>
-              <span>Madaniyah: ${cmp.termA.medinanVerses} ayat</span>
+              <span>${escapeHtml(t("meccanVerses", { n: cmp.termA.meccanVerses }))}</span>
+              <span>${escapeHtml(t("medinanVerses", { n: cmp.termA.medinanVerses }))}</span>
             </div>
           </div>
 
           <div class="term-panel">
             <div class="term-panel-head">
               <div>
-                <strong>Kata B · ${escapeHtml(entryB.latin)}</strong>
-                ${rootBwB ? `<div class="ac-meta"><a class="crosscheck-link" href="${escapeHtml(buildRootCheckUrl(rootBwB))}" target="_blank" rel="noopener">Cek akar di QAC ↗</a></div>` : ""}
+                <strong>B · ${escapeHtml(entryB.latin)}</strong>
+                ${rootBwB ? `<div class="ac-meta"><a class="crosscheck-link" href="${escapeHtml(buildRootCheckUrl(rootBwB))}" target="_blank" rel="noopener">${escapeHtml(t("checkRootQac"))}</a></div>` : ""}
               </div>
               <span class="term-ar-lg" dir="rtl" lang="ar">${escapeHtml(entryB.ar)}</span>
             </div>
             <div class="layer-row">
               <div class="layer-row-top">
-                <span>Frekuensi korpus</span>
-                <strong>${cmp.termB.tokenCount} token (${cmp.termB.verseIds.length} ayat)</strong>
+                <span>${escapeHtml(t("corpusFreq"))}</span>
+                <strong>${escapeHtml(t("tokenVerseStats", { tokens: cmp.termB.tokenCount, verses: cmp.termB.verseIds.length }))}</strong>
               </div>
               <div class="bar-track"><div class="bar-fill is-secondary" style="width:${Math.round((cmp.termB.tokenCount / maxTok) * 100)}%"></div></div>
             </div>
             <div class="rev-split">
-              <span>Makkiyah: ${cmp.termB.meccanVerses} ayat</span>
-              <span>Madaniyah: ${cmp.termB.medinanVerses} ayat</span>
+              <span>${escapeHtml(t("meccanVerses", { n: cmp.termB.meccanVerses }))}</span>
+              <span>${escapeHtml(t("medinanVerses", { n: cmp.termB.medinanVerses }))}</span>
             </div>
           </div>
         </div>
 
         <div class="audit-tabs">
           <button type="button" class="btn btn-sm${local.compareSlice === "shared" ? " is-active" : ""}" data-cmp-slice="shared">
-            Ayat Irisan Bersama (${cmp.sharedVerseIds.length})
+            ${escapeHtml(t("sharedIntersectionTab", { n: cmp.sharedVerseIds.length }))}
           </button>
           <button type="button" class="btn btn-sm${local.compareSlice === "a" ? " is-active" : ""}" data-cmp-slice="a">
-            Semua Ayat ${escapeHtml(entryA.ar)} (${cmp.termA.verseIds.length})
+            ${escapeHtml(t("allVersesTab", { ar: entryA.ar, n: cmp.termA.verseIds.length }))}
           </button>
           <button type="button" class="btn btn-sm${local.compareSlice === "b" ? " is-active" : ""}" data-cmp-slice="b">
-            Semua Ayat ${escapeHtml(entryB.ar)} (${cmp.termB.verseIds.length})
+            ${escapeHtml(t("allVersesTab", { ar: entryB.ar, n: cmp.termB.verseIds.length }))}
           </button>
         </div>
         <div id="cmp-verses"></div>
@@ -506,8 +509,9 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
           menu.hidden = true;
           return;
         }
+        const lang = getLang();
         const direct = findLexiconMatches(state.lexicon, q, local.compareMode, 5);
-        const idRes = suggestTermsFromIndonesian(state.verses, state.lexicon, q, local.compareMode, 5);
+        const idRes = suggestTermsFromIndonesian(state.verses, state.lexicon, q, local.compareMode, 5, lang);
         const items = [];
         const seen = new Set();
         if (idRes.matchedVerses > 0 && !/[\u0600-\u06FF]/.test(q)) {
@@ -516,7 +520,7 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
               seen.add(s.entry.id);
               items.push({
                 entry: s.entry,
-                hint: `terkait "${q}" (${s.coocCount}/${idRes.matchedVerses} ayat) · ${s.entry.count}x`,
+                hint: t("acRelatedHint", { q, cooc: s.coocCount, total: idRes.matchedVerses, count: s.entry.count }),
               });
             }
           }
@@ -529,7 +533,8 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
         }
         menu.innerHTML = "";
         if (items.length === 0) {
-          menu.innerHTML = `<div class="ac-item"><span class="ac-meta">Tidak ditemukan di kamus ${local.compareMode === "lemma" ? "lemma" : "akar"} maupun terjemahan.</span></div>`;
+          const modeName = local.compareMode === "lemma" ? t("lemmaLabel").toLowerCase() : t("rootLabel").toLowerCase();
+          menu.innerHTML = `<div class="ac-item"><span class="ac-meta">${escapeHtml(t("compareNotFound", { mode: modeName }))}</span></div>`;
           menu.hidden = false;
           return;
         }
@@ -558,8 +563,9 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
     });
 
     const versesBox = body.querySelector("#cmp-verses");
-    const idGlossA = inferIndonesianGlossesForTerm(state.verses, state.lexicon, local.compareIdA, local.compareMode);
-    const idGlossB = inferIndonesianGlossesForTerm(state.verses, state.lexicon, local.compareIdB, local.compareMode);
+    const lang = getLang();
+    const idGlossA = inferIndonesianGlossesForTerm(state.verses, state.lexicon, local.compareIdA, local.compareMode, 3, lang);
+    const idGlossB = inferIndonesianGlossesForTerm(state.verses, state.lexicon, local.compareIdB, local.compareMode, 3, lang);
     if (local.compareSlice === "shared") {
       const hlA = getVerseHighlightSpans(state.versesById, cmp.sharedVerseIds, local.compareIdA, local.compareMode);
       const hlB = getVerseHighlightSpans(state.versesById, cmp.sharedVerseIds, local.compareIdB, local.compareMode);
@@ -568,13 +574,13 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
         verseIds: cmp.sharedVerseIds,
         surahsByNo: state.surahsByNo,
         topicsById: state.topicsById,
-        title: `Ayat yang memuat ${entryA.ar} dan ${entryB.ar}`,
-        subtitle: `${cmp.sharedVerseIds.length} ayat irisan`,
+        title: t("versesWithBoth", { a: entryA.ar, b: entryB.ar }),
+        subtitle: t("intersectionCount", { n: cmp.sharedVerseIds.length }),
         highlightMap: hlA,
         secondaryHighlightMap: hlB,
         textHighlight: idGlossA,
         secondaryTextHighlight: idGlossB,
-        emptyMessage: "Kedua kata ini tidak muncul bersama dalam satu ayat yang sama.",
+        emptyMessage: t("noSharedVerses"),
       });
     } else if (local.compareSlice === "a") {
       const hlA = getVerseHighlightSpans(state.versesById, cmp.termA.verseIds, local.compareIdA, local.compareMode);
@@ -583,8 +589,8 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
         verseIds: cmp.termA.verseIds,
         surahsByNo: state.surahsByNo,
         topicsById: state.topicsById,
-        title: `Semua ayat memuat ${entryA.ar}`,
-        subtitle: `${cmp.termA.tokenCount} token pada ${cmp.termA.verseIds.length} ayat`,
+        title: t("allVersesContaining", { ar: entryA.ar }),
+        subtitle: t("tokenOnVerses", { tokens: cmp.termA.tokenCount, verses: cmp.termA.verseIds.length }),
         highlightMap: hlA,
         textHighlight: idGlossA,
       });
@@ -595,8 +601,8 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
         verseIds: cmp.termB.verseIds,
         surahsByNo: state.surahsByNo,
         topicsById: state.topicsById,
-        title: `Semua ayat memuat ${entryB.ar}`,
-        subtitle: `${cmp.termB.tokenCount} token pada ${cmp.termB.verseIds.length} ayat`,
+        title: t("allVersesContaining", { ar: entryB.ar }),
+        subtitle: t("tokenOnVerses", { tokens: cmp.termB.tokenCount, verses: cmp.termB.verseIds.length }),
         secondaryHighlightMap: hlB,
         secondaryTextHighlight: idGlossB,
       });
@@ -604,4 +610,10 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
   }
 
   render();
+
+  return {
+    refreshLanguage() {
+      render();
+    },
+  };
 }

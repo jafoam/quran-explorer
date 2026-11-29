@@ -11,6 +11,7 @@ import {
 } from "./engine.js";
 import { buildRootCheckUrl, buildVerseCheckLinks, escapeHtml, renderVerseList } from "./verse-panel.js";
 import { createGlassSelect } from "./glass-select.js";
+import { getLang, localizeTopicName, t } from "./i18n.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -29,22 +30,18 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     <div class="control-bar control-bar-compact">
       <div class="target-toolbar">
         <div class="target-search-box" style="flex:2 1 280px">
-          <input id="exp-query" type="search" value="${escapeHtml(local.query)}" aria-label="Cari ayat Al-Qur'an" placeholder="Cari kata Indonesia (kuda, hujan, sabar), Arab, atau akar..." />
+          <input id="exp-query" type="search" value="${escapeHtml(local.query)}" aria-label="${escapeHtml(t("expSearchAria"))}" placeholder="${escapeHtml(t("expSearchPlaceholder"))}" />
         </div>
-        <div class="preset-group preset-scroll" id="exp-examples">
-          ${["kuda", "hujan", "sabar", "bersyukur", "صبر", "تعاون"]
-            .map((q) => `<button type="button" class="btn btn-sm" data-exp-sample="${escapeHtml(q)}">${escapeHtml(q)}</button>`)
-            .join("")}
-        </div>
+        <div class="preset-group preset-scroll" id="exp-examples"></div>
       </div>
 
       <div class="preset-toolbar">
         <div id="exp-root-hint" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"></div>
         <details id="exp-filter-drawer" class="filter-drawer">
-          <summary class="btn btn-sm filter-summary">Filter Surah, Juz &amp; Topik</summary>
+          <summary class="btn btn-sm filter-summary" id="exp-filter-summary">${escapeHtml(t("expFilterSummary"))}</summary>
           <div class="filter-drawer-body">
             <div class="field field-compact">
-              <label id="exp-rev-label">Periode Turun</label>
+              <label id="exp-rev-label">${escapeHtml(t("revelationPeriod"))}</label>
               <div id="exp-rev-host" class="glass-select-host"></div>
             </div>
 
@@ -59,7 +56,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
             </div>
 
             <div class="field field-compact">
-              <label id="exp-topic-label">Topik Ayat</label>
+              <label id="exp-topic-label">${escapeHtml(t("verseTopic"))}</label>
               <div id="exp-topic-host" class="glass-select-host"></div>
             </div>
           </div>
@@ -70,19 +67,19 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     <div class="card surah-chart-card">
       <div class="sel-header">
         <div>
-          <h2 class="card-title">Peta Sebaran Sepanjang 114 Surah</h2>
-          <p class="card-sub" id="exp-chart-sub">Klik batang surah untuk menyaring daftar ayat (Hijau: Makkiyah · Kuning: Madaniyah).</p>
+          <h2 class="card-title" id="exp-chart-title">${escapeHtml(t("surahChartTitle"))}</h2>
+          <p class="card-sub" id="exp-chart-sub">${escapeHtml(t("surahChartSubDefault"))}</p>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn btn-sm" id="exp-clear-surah" hidden>Hapus filter surah</button>
-          <div class="segmented" role="group" aria-label="Mode tampilan hasil">
-            <button type="button" class="seg-btn is-active" data-exp-view="verses">Ayat Penuh</button>
-            <button type="button" class="seg-btn" data-exp-view="concordance">Concordance (KWIC)</button>
+          <button type="button" class="btn btn-sm" id="exp-clear-surah" hidden>${escapeHtml(t("clearSurahFilter"))}</button>
+          <div class="segmented" role="group">
+            <button type="button" class="seg-btn is-active" data-exp-view="verses">${escapeHtml(t("viewFullVerses"))}</button>
+            <button type="button" class="seg-btn" data-exp-view="concordance">${escapeHtml(t("viewConcordance"))}</button>
           </div>
         </div>
       </div>
       <div class="surah-chart-wrap">
-        <svg id="exp-surah-svg" class="surah-svg" viewBox="0 0 1140 136" role="img" aria-label="Distribusi hasil di 114 surah"></svg>
+        <svg id="exp-surah-svg" class="surah-svg" viewBox="0 0 1140 136" role="img" aria-label="${escapeHtml(t("surahChartTitle"))}"></svg>
       </div>
     </div>
 
@@ -90,6 +87,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
   `;
 
   const queryInput = containerEl.querySelector("#exp-query");
+  const examplesWrap = containerEl.querySelector("#exp-examples");
   const clearSurahBtn = containerEl.querySelector("#exp-clear-surah");
   const rootHint = containerEl.querySelector("#exp-root-hint");
   const chartSub = containerEl.querySelector("#exp-chart-sub");
@@ -100,13 +98,28 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     expFilterDrawer.open = true;
   }
 
-  createGlassSelect(containerEl.querySelector("#exp-rev-host"), {
+  function renderSampleChips() {
+    const samples = t("expSamples");
+    examplesWrap.innerHTML = samples
+      .map((q) => `<button type="button" class="btn btn-sm" data-exp-sample="${escapeHtml(q)}">${escapeHtml(q)}</button>`)
+      .join("");
+    examplesWrap.querySelectorAll("[data-exp-sample]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        local.rootId = null;
+        local.query = btn.dataset.expSample;
+        queryInput.value = local.query;
+        refresh();
+      });
+    });
+  }
+
+  const revSelect = createGlassSelect(containerEl.querySelector("#exp-rev-host"), {
     id: "exp-rev",
     ariaLabelledBy: "exp-rev-label",
     options: [
-      { value: "all", label: "Semua" },
-      { value: "M", label: "Makkiyah" },
-      { value: "D", label: "Madaniyah" },
+      { value: "all", label: t("revAll") },
+      { value: "M", label: t("meccan") },
+      { value: "D", label: t("medinan") },
     ],
     value: "all",
     onChange(val) {
@@ -115,11 +128,11 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     },
   });
 
-  createGlassSelect(containerEl.querySelector("#exp-juz-host"), {
+  const juzSelect = createGlassSelect(containerEl.querySelector("#exp-juz-host"), {
     id: "exp-juz",
     ariaLabelledBy: "exp-juz-label",
     options: [
-      { value: "", label: "Semua Juz (1–30)" },
+      { value: "", label: t("allJuz") },
       ...Array.from({ length: 30 }, (_, i) => ({ value: String(i + 1), label: `Juz ${i + 1}` })),
     ],
     value: "",
@@ -133,7 +146,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     id: "exp-surah",
     ariaLabelledBy: "exp-surah-label",
     options: [
-      { value: "", label: "Semua Surah (1–114)" },
+      { value: "", label: t("allSurah") },
       ...state.meta.surahs.map((s) => ({ value: String(s.no), label: `${s.no}. ${s.name_roman}` })),
     ],
     value: "",
@@ -143,12 +156,12 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     },
   });
 
-  createGlassSelect(containerEl.querySelector("#exp-topic-host"), {
+  const topicSelect = createGlassSelect(containerEl.querySelector("#exp-topic-host"), {
     id: "exp-topic",
     ariaLabelledBy: "exp-topic-label",
     options: [
-      { value: "", label: `Semua Topik (${state.meta.topics.length})` },
-      ...state.meta.topics.map((t) => ({ value: String(t.id), label: `${t.name} (${t.verse_count})` })),
+      { value: "", label: t("allTopics", { n: state.meta.topics.length }) },
+      ...state.meta.topics.map((tp) => ({ value: String(tp.id), label: `${localizeTopicName(tp)} (${tp.verse_count})` })),
     ],
     value: "",
     onChange(val) {
@@ -156,6 +169,8 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
       refresh();
     },
   });
+
+  renderSampleChips();
 
   let debounceTimer = null;
 
@@ -190,12 +205,13 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
         `surah-bar${local.surah === d.surah ? " is-selected" : ""}`
       );
 
+      const revLabel = d.revelation === "Meccan" ? t("meccan") : t("medinan");
       const tip = document.createElementNS(SVG_NS, "title");
-      tip.textContent = `QS ${d.surah}. ${d.name} (${d.revelation === "Meccan" ? "Makkiyah" : "Madaniyah"}): ${d.count} ayat`;
+      tip.textContent = t("surahHoverInfo", { no: d.surah, name: d.name, rev: revLabel, count: d.count });
       rect.appendChild(tip);
 
       rect.addEventListener("mouseenter", () => {
-        chartSub.textContent = `QS ${d.surah}. ${d.name} (${d.revelation === "Meccan" ? "Makkiyah" : "Madaniyah"}): ${d.count} ayat cocok`;
+        chartSub.textContent = t("surahHoverInfo", { no: d.surah, name: d.name, rev: revLabel, count: d.count });
       });
       rect.addEventListener("click", () => {
         local.surah = local.surah === d.surah ? null : d.surah;
@@ -233,8 +249,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     if (rows.length === 0) {
       resultsEl.innerHTML = `
         <div class="card empty-state">
-          Tampilan Concordance (KWIC) menyelaraskan kata Arab yang cocok di tengah baris.
-          Ketik kata/akar Arab (mis. <strong>صبر</strong> atau <strong>sbr</strong>), atau kembali ke tampilan <strong>Ayat Penuh</strong> untuk pencarian terjemahan Indonesia.
+          ${t("kwicEmpty")}
         </div>
       `;
       return;
@@ -248,10 +263,10 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
       <table class="concordance-table">
         <thead>
           <tr>
-            <th>Referensi</th>
-            <th style="text-align:left">Konteks Sesudah (←)</th>
-            <th style="text-align:center">Kata Target</th>
-            <th style="text-align:right">Konteks Sebelum (→)</th>
+            <th>${escapeHtml(t("kwicColRef"))}</th>
+            <th style="text-align:left">${escapeHtml(t("kwicColAfter"))}</th>
+            <th style="text-align:center">${escapeHtml(t("kwicColMatch"))}</th>
+            <th style="text-align:right">${escapeHtml(t("kwicColBefore"))}</th>
           </tr>
         </thead>
         <tbody id="kwic-tbody"></tbody>
@@ -295,7 +310,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
         btn.className = "btn load-more-btn";
         btn.style.margin = "12px auto 0";
         btn.style.display = "block";
-        btn.textContent = `Tampilkan lebih banyak (${shown} dari ${rows.length} kemunculan)`;
+        btn.textContent = t("showMoreHits", { shown, total: rows.length });
         btn.addEventListener("click", appendRows);
         resultsEl.appendChild(btn);
       }
@@ -305,6 +320,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
   }
 
   function refresh() {
+    const lang = getLang();
     // Distribution chart ignores active `surah` filter so all 114 surahs stay visible for clicking
     const baseRes = searchVerses(state.verses, state.lexicon, {
       query: local.rootId != null ? "" : local.query,
@@ -313,6 +329,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
       juz: local.juz,
       surah: null,
       topicId: local.topicId,
+      lang,
     });
     const dist = buildSurahDistribution(state.verses, baseRes.verseIds, state.meta.surahs);
     const activeSurahCount = dist.filter((d) => d.count > 0).length;
@@ -325,32 +342,39 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
           juz: local.juz,
           surah: local.surah,
           topicId: local.topicId,
+          lang,
         })
       : baseRes;
 
     renderSurahChart(dist);
     clearSurahBtn.hidden = local.surah == null;
     chartSub.textContent = local.surah
-      ? `Disaring ke QS ${local.surah}. ${state.surahsByNo.get(local.surah)?.name_roman || ""}: ${res.verseIds.length} ayat (dari total ${baseRes.verseIds.length} ayat di ${activeSurahCount} surah).`
-      : `${baseRes.verseIds.length} ayat cocok tersebar di ${activeSurahCount} surah · Klik batang surah untuk menyaring.`;
+      ? t("surahFilteredInfo", {
+          no: local.surah,
+          name: state.surahsByNo.get(local.surah)?.name_roman || "",
+          count: res.verseIds.length,
+          total: baseRes.verseIds.length,
+          surahs: activeSurahCount,
+        })
+      : t("surahSummaryInfo", { total: baseRes.verseIds.length, surahs: activeSurahCount });
 
     const activeRoot = local.rootId != null ? state.rootById.get(local.rootId) : res.matchedRoot;
     if (activeRoot) {
       rootHint.innerHTML = `
-        <span class="tag tag-meccan">Akar ${local.rootId != null ? "dipilih" : "terdeteksi"}: <span dir="rtl" lang="ar">${escapeHtml(activeRoot.ar)}</span> (${escapeHtml(activeRoot.latin)}) · ${activeRoot.count} token</span>
-        <a class="btn btn-sm" href="${escapeHtml(buildRootCheckUrl(activeRoot.bw))}" target="_blank" rel="noopener">Cek di QAC ↗</a>
-        <button type="button" class="btn btn-sm" id="exp-open-root-net">Lihat di Jejaring</button>
+        <span class="tag tag-meccan">${escapeHtml(local.rootId != null ? t("rootSelected") : t("rootDetected"))}: <span dir="rtl" lang="ar">${escapeHtml(activeRoot.ar)}</span> (${escapeHtml(activeRoot.latin)}) · ${escapeHtml(t("tokensUnit", { n: activeRoot.count }))}</span>
+        <a class="btn btn-sm" href="${escapeHtml(buildRootCheckUrl(activeRoot.bw))}" target="_blank" rel="noopener">${escapeHtml(t("checkQac"))}</a>
+        <button type="button" class="btn btn-sm" id="exp-open-root-net">${escapeHtml(t("viewInNetwork"))}</button>
       `;
       rootHint.querySelector("#exp-open-root-net").addEventListener("click", () => {
         openInNetwork("root", [activeRoot.id]);
       });
     } else if (local.query.trim().length >= 3 && !/[\u0600-\u06FF]/.test(local.query)) {
-      const idSug = suggestTermsFromIndonesian(state.verses, state.lexicon, local.query, "root", 3);
+      const idSug = suggestTermsFromIndonesian(state.verses, state.lexicon, local.query, "root", 3, lang);
       if (idSug.suggestions.length > 0) {
         const chipsHtml = idSug.suggestions
           .map(
             (s) => `
-            <button type="button" class="btn btn-sm" data-exp-pick-root="${escapeHtml(s.entry.ar)}" data-exp-pick-root-id="${s.entry.id}" title="Filter khusus akar QAC ${escapeHtml(s.entry.ar)} (${s.coocCount}/${idSug.matchedVerses} ayat)">
+            <button type="button" class="btn btn-sm" data-exp-pick-root="${escapeHtml(s.entry.ar)}" data-exp-pick-root-id="${s.entry.id}">
               <span dir="rtl" lang="ar" style="font-family:var(--font-ar);font-size:1.15rem">${escapeHtml(s.entry.ar)}</span>
               <span>(${s.coocCount}/${idSug.matchedVerses})</span>
             </button>`
@@ -358,9 +382,9 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
           .join("");
         const topRoot = idSug.suggestions[0].entry;
         rootHint.innerHTML = `
-          <span class="active-targets-label">Akar Arab terkait:</span>
+          <span class="active-targets-label">${escapeHtml(t("relatedArabicRoots"))}</span>
           ${chipsHtml}
-          <button type="button" class="btn btn-sm btn-primary" id="exp-open-top-net">Jejaring ${escapeHtml(topRoot.ar)}</button>
+          <button type="button" class="btn btn-sm btn-primary" id="exp-open-top-net">${escapeHtml(t("networkOf", { ar: topRoot.ar }))}</button>
         `;
         rootHint.querySelectorAll("[data-exp-pick-root]").forEach((btn) => {
           btn.addEventListener("click", () => {
@@ -385,15 +409,15 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     } else {
       let idHighlight = res.matchedIndonesianTerms?.length ? res.matchedIndonesianTerms : local.query;
       if (activeRoot) {
-        idHighlight = inferIndonesianGlossesForTerm(state.verses, state.lexicon, activeRoot.id, "root");
+        idHighlight = inferIndonesianGlossesForTerm(state.verses, state.lexicon, activeRoot.id, "root", 3, lang);
       }
       renderVerseList(resultsEl, {
         versesById: state.versesById,
         verseIds: res.verseIds,
         surahsByNo: state.surahsByNo,
         topicsById: state.topicsById,
-        title: local.query.trim() ? `Hasil pencarian "${local.query.trim()}"` : "Daftar Ayat",
-        subtitle: `${res.verseIds.length} ayat`,
+        title: local.query.trim() ? t("searchResultsTitle", { q: local.query.trim() }) : t("verseListTitle"),
+        subtitle: t("versesCount", { n: res.verseIds.length }),
         highlightMap: res.matchSpansByVerse,
         textHighlight: idHighlight,
         pageSize: 25,
@@ -416,15 +440,6 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     refresh();
   });
 
-  containerEl.querySelectorAll("[data-exp-sample]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      local.rootId = null;
-      local.query = btn.dataset.expSample;
-      queryInput.value = local.query;
-      refresh();
-    });
-  });
-
   containerEl.querySelectorAll("[data-exp-view]").forEach((btn) => {
     btn.addEventListener("click", () => {
       local.viewMode = btn.dataset.expView;
@@ -436,4 +451,37 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
   });
 
   refresh();
+
+  return {
+    refreshLanguage() {
+      queryInput.setAttribute("placeholder", t("expSearchPlaceholder"));
+      queryInput.setAttribute("aria-label", t("expSearchAria"));
+      containerEl.querySelector("#exp-filter-summary").textContent = t("expFilterSummary");
+      containerEl.querySelector("#exp-rev-label").textContent = t("revelationPeriod");
+      containerEl.querySelector("#exp-topic-label").textContent = t("verseTopic");
+      containerEl.querySelector("#exp-chart-title").textContent = t("surahChartTitle");
+      clearSurahBtn.textContent = t("clearSurahFilter");
+      containerEl.querySelector('[data-exp-view="verses"]').textContent = t("viewFullVerses");
+      containerEl.querySelector('[data-exp-view="concordance"]').textContent = t("viewConcordance");
+      renderSampleChips();
+      revSelect.setOptions([
+        { value: "all", label: t("revAll") },
+        { value: "M", label: t("meccan") },
+        { value: "D", label: t("medinan") },
+      ]);
+      juzSelect.setOptions([
+        { value: "", label: t("allJuz") },
+        ...Array.from({ length: 30 }, (_, i) => ({ value: String(i + 1), label: `Juz ${i + 1}` })),
+      ]);
+      surahSelect.setOptions([
+        { value: "", label: t("allSurah") },
+        ...state.meta.surahs.map((s) => ({ value: String(s.no), label: `${s.no}. ${s.name_roman}` })),
+      ]);
+      topicSelect.setOptions([
+        { value: "", label: t("allTopics", { n: state.meta.topics.length }) },
+        ...state.meta.topics.map((tp) => ({ value: String(tp.id), label: `${localizeTopicName(tp)} (${tp.verse_count})` })),
+      ]);
+      refresh();
+    },
+  };
 }

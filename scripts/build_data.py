@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import shutil
 import sys
@@ -367,10 +368,19 @@ def build_all(raw_dir: Path, out_dir: Path) -> dict[str, Path]:
     hafs_dst = out_dir / HAFS_FONT_FILENAME
     shutil.copy2(hafs_src, hafs_dst)
 
+    en_by_id: dict[int, str] = {}
+    en_csv = raw_dir / "The Quran Dataset.csv"
+    if en_csv.exists():
+        with en_csv.open("r", encoding="utf-8-sig", newline="") as f:
+            for row in csv.DictReader(f):
+                en_by_id[int(row["ayah_no_quran"])] = (row.get("ayah_en") or "").strip()
+    verses_en_out = [en_by_id.get(v["id"], "") for v in verses_base]
+
     return {
         "meta": _write_json(out_dir / "meta.json", meta_out),
         "lexicon": _write_json(out_dir / "lexicon.json", {"roots": lex_roots, "lemmas": lex_lemmas}),
         "verses": _write_json(out_dir / "verses.json", verses_out),
+        "verses_en": _write_json(out_dir / "verses-en.json", verses_en_out),
         "miracles": _write_json(out_dir / "miracles.json", miracles_out),
         "font_hafs": hafs_dst,
     }

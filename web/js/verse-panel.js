@@ -2,6 +2,8 @@
  * Reusable auditable verse card renderer with exact Uthmani word-index highlighting.
  */
 
+import { getLang, localizeReason, localizeTopicName, t } from "./i18n.js";
+
 const ARABIC_LETTER_RE = /[\u0621-\u064A\u0671]/;
 const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
 
@@ -122,7 +124,7 @@ export function renderVerseList(containerEl, opts) {
     textHighlight = "",
     secondaryTextHighlight = null,
     pageSize = 25,
-    emptyMessage = "Tidak ada ayat yang cocok dengan filter ini.",
+    emptyMessage = t("emptyVerses"),
   } = opts;
 
   containerEl.innerHTML = "";
@@ -177,13 +179,13 @@ export function renderVerseList(containerEl, opts) {
         v.tp && v.tp.length > 0 && topicsById
           ? `<div class="topic-row">${v.tp
               .slice(0, 4)
-              .map((tid) => `<span class="tag">${escapeHtml(topicsById.get(tid)?.name || "")}</span>`)
+              .map((tid) => `<span class="tag">${escapeHtml(localizeTopicName(topicsById.get(tid)))}</span>`)
               .join("")}</div>`
           : "";
 
       const reasonHtml =
         reasons && reasons.length > 0
-          ? `<div class="reason-note">Dikecualikan: ${escapeHtml(reasons.join(" · "))}</div>`
+          ? `<div class="reason-note">${escapeHtml(t("excludedPrefix"))} ${escapeHtml(reasons.map((r) => localizeReason(r)).join(" · "))}</div>`
           : "";
 
       const checkLinksHtml = buildVerseCheckLinks(v.s, v.a)
@@ -193,20 +195,22 @@ export function renderVerseList(containerEl, opts) {
         )
         .join(`<span class="crosscheck-sep">·</span>`);
 
+      const translationText = getLang() === "en" && v.en ? v.en : v.id;
+
       card.innerHTML = `
         <div class="verse-meta">
           <span class="verse-ref">QS ${v.s}:${v.a} · ${escapeHtml(surah?.name_roman || "")}</span>
           <div class="badge-group">
             <span class="tag">Juz ${v.j}</span>
-            <span class="tag ${isMeccan ? "tag-meccan" : "tag-medinan"}">${isMeccan ? "Makkiyah" : "Madaniyah"}</span>
+            <span class="tag ${isMeccan ? "tag-meccan" : "tag-medinan"}">${escapeHtml(isMeccan ? t("meccan") : t("medinan"))}</span>
           </div>
         </div>
         ${reasonHtml}
         <p class="ar-text" dir="rtl" lang="ar">${renderArabicWords(v.ar || v.aw.join(" "), primarySet, secondarySet)}<span class="ayah-end" aria-hidden="true">﴿${toArabicDigits(v.a)}﴾</span></p>
-        <p class="id-text">${highlightIndonesianText(v.id, textHighlight, secondaryTextHighlight)}</p>
+        <p class="id-text">${highlightIndonesianText(translationText, textHighlight, secondaryTextHighlight)}</p>
         ${topicsHtml}
         <div class="crosscheck-row">
-          <span>Verifikasi sumber:</span>
+          <span>${escapeHtml(t("sourceVerification"))}</span>
           ${checkLinksHtml}
         </div>
       `;
@@ -224,7 +228,7 @@ export function renderVerseList(containerEl, opts) {
       moreBtn.type = "button";
       moreBtn.className = "btn load-more-btn";
       moreBtn.style.alignSelf = "center";
-      moreBtn.textContent = `Tampilkan lebih banyak (${rendered} dari ${verseIds.length} ayat)`;
+      moreBtn.textContent = t("showMoreVerses", { shown: rendered, total: verseIds.length });
       moreBtn.addEventListener("click", appendNextBatch);
       containerEl.appendChild(moreBtn);
     }

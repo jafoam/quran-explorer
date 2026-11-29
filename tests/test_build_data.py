@@ -6,17 +6,19 @@ from scripts.build_data import build_all
 
 def test_build_all_generates_valid_bundles(tmp_path):
     outputs = build_all(Path("data/raw"), tmp_path)
-    assert set(outputs.keys()) == {"meta", "lexicon", "verses", "miracles", "font_hafs"}
+    assert set(outputs.keys()) == {"meta", "lexicon", "verses", "verses_en", "miracles", "font_hafs"}
     assert outputs["font_hafs"].name == "UthmanicHafs.woff2"
     assert outputs["font_hafs"].stat().st_size == 87760
     meta = json.loads(outputs["meta"].read_text(encoding="utf-8"))
     verses = json.loads(outputs["verses"].read_text(encoding="utf-8"))
+    verses_en = json.loads(outputs["verses_en"].read_text(encoding="utf-8"))
     lexicon = json.loads(outputs["lexicon"].read_text(encoding="utf-8"))
     miracles = json.loads(outputs["miracles"].read_text(encoding="utf-8"))
     assert len(meta["surahs"]) == 114
     assert len(meta["topics"]) == 15
     assert len(meta["presets"]) >= 4
     assert len(verses) == 6236
+    assert len(verses_en) == 6236
     assert len(lexicon["roots"]) > 1500
     assert len(lexicon["lemmas"]) > 3000
     assert len(miracles) == 11

@@ -441,10 +441,19 @@ summary:focus-visible,
   font-weight: 600;
 }
 
+.topbar-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.lang-switcher,
 .theme-switcher {
   flex-shrink: 0;
 }
 
+.lang-btn,
 .theme-btn {
   padding: 5px 10px;
   font-size: 0.78rem;

@@ -3,6 +3,8 @@
  * Supports deterministic initial layout, pointer dragging, wheel/button zoom+pan, and click selection.
  */
 
+import { t } from "./i18n.js";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 const TARGET_COLORS = ["var(--primary)", "var(--secondary)", "var(--tertiary)", "var(--danger)"];
 
@@ -39,7 +41,7 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
       fill: "var(--text-muted)",
       "font-size": 14,
     });
-    txt.textContent = "Pilih preset atau ketik kata (mis. kuda, sabar, hujan) di atas.";
+    txt.textContent = t("graphEmpty");
     svgEl.appendChild(txt);
     return { zoomIn() {}, zoomOut() {}, resetView() {}, setSelection() {}, setInteractiveMove() {} };
   }
@@ -251,7 +253,7 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
       y: 14,
       fill: subColor,
     });
-    subText.textContent = `${n.filteredVerseCount} ayat`;
+    subText.textContent = t("graphVerseUnit", { n: n.filteredVerseCount });
 
     g.append(circle, arText, subText);
     nodesLayer.appendChild(g);

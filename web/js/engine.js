@@ -68,7 +68,43 @@ const ID_STOPWORDS = new Set([
   "mampu", "ingin", "hendak", "mau", "boleh", "masih", "sungguh", "benar", "pula",
 ]);
 
+const EN_STOPWORDS = new Set([
+  "the", "and", "that", "have", "for", "not", "with", "you", "this", "but", "his", "from",
+  "they", "say", "her", "she", "will", "one", "all", "would", "there", "their", "what", "out",
+  "about", "who", "get", "which", "when", "make", "can", "like", "time", "just", "him", "know",
+  "take", "into", "your", "some", "could", "them", "see", "other", "than", "then", "now", "only",
+  "come", "its", "over", "also", "back", "after", "use", "two", "how", "our", "way", "even",
+  "because", "any", "these", "most", "those", "such", "may", "upon", "unto", "shall", "were",
+  "been", "has", "had", "are", "was", "did", "does", "done", "said", "says", "saying", "indeed",
+  "surely", "truly", "verily", "allah", "lord", "god", "whoever", "whatever", "whenever",
+  "before", "between", "through", "against", "without", "within", "among", "never", "ever",
+  "much", "many", "more", "very", "well", "where", "while", "whom", "whose", "why", "yet",
+  "let", "nor", "off", "own", "too", "both", "each", "few", "own", "same", "still", "thus",
+]);
+
+function getVerseText(v, lang) {
+  return lang === "en" && v.en ? v.en : v.id;
+}
+
+function buildEnglishRegex(terms) {
+  if (!terms || terms.length === 0) return null;
+  const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(`\\b(?:${escaped.join("|")})(?:s|es|ed|ing|ly|ness|ful)?\\b`, "i");
+}
+
+function stemEnglishWord(word) {
+  let s = word.toLowerCase();
+  if (s.length > 5 && s.endsWith("ing")) s = s.slice(0, -3);
+  else if (s.length > 5 && s.endsWith("ness")) s = s.slice(0, -4);
+  else if (s.length > 4 && s.endsWith("ies")) s = s.slice(0, -3) + "y";
+  else if (s.length > 4 && s.endsWith("ed")) s = s.slice(0, -2);
+  else if (s.length > 4 && s.endsWith("es")) s = s.slice(0, -2);
+  else if (s.length > 3 && s.endsWith("s") && !s.endsWith("ss")) s = s.slice(0, -1);
+  return s.length >= 3 ? s : word.toLowerCase();
+}
+
 const _idStemCache = new WeakMap();
+const _enStemCache = new WeakMap();
 const _glossCache = new WeakMap();
 
 function stemIndonesianWord(word) {
@@ -85,19 +121,24 @@ function stemIndonesianWord(word) {
   return s.length >= 3 ? s : word.toLowerCase();
 }
 
-function getIndonesianStemIndex(verses) {
-  let cached = _idStemCache.get(verses);
+function getStemIndex(verses, lang = "id") {
+  const isEn = lang === "en";
+  const cacheMap = isEn ? _enStemCache : _idStemCache;
+  let cached = cacheMap.get(verses);
   if (cached) return cached;
+  const stopwords = isEn ? EN_STOPWORDS : ID_STOPWORDS;
+  const stemFn = isEn ? stemEnglishWord : stemIndonesianWord;
   const stemDf = new Map();
   const stemSurfaces = new Map();
   for (const v of verses) {
-    const words = v.id.toLowerCase().match(/[a-z]{3,}/g);
+    const txt = getVerseText(v, lang);
+    const words = txt.toLowerCase().match(/[a-z]{3,}/g);
     if (!words) continue;
     const seen = new Set();
     for (const w of words) {
-      if (ID_STOPWORDS.has(w)) continue;
-      const st = stemIndonesianWord(w);
-      if (ID_STOPWORDS.has(st)) continue;
+      if (stopwords.has(w)) continue;
+      const st = stemFn(w);
+      if (stopwords.has(st)) continue;
       if (!seen.has(st)) {
         seen.add(st);
         stemDf.set(st, (stemDf.get(st) || 0) + 1);
@@ -111,38 +152,41 @@ function getIndonesianStemIndex(verses) {
     }
   }
   cached = { stemDf, stemSurfaces };
-  _idStemCache.set(verses, cached);
+  cacheMap.set(verses, cached);
   return cached;
 }
 
-export function inferIndonesianGlossesForTerm(verses, lexicon, termId, mode = "root", maxStems = 3) {
+export function inferIndonesianGlossesForTerm(verses, lexicon, termId, mode = "root", maxStems = 3, lang = "id") {
   if (termId == null || termId < 0) return [];
+  const isEn = lang === "en";
   let cache = _glossCache.get(verses);
   if (!cache) {
     cache = new Map();
     _glossCache.set(verses, cache);
   }
-  const cacheKey = `${mode}:${termId}:${maxStems}`;
+  const cacheKey = `${lang}:${mode}:${termId}:${maxStems}`;
   if (cache.has(cacheKey)) return cache.get(cacheKey);
 
   const { rootById, lemmaById } = getLexiconIndex(lexicon);
   const entry = (mode === "lemma" ? lemmaById : rootById).get(termId);
   if (!entry) return [];
 
-  // Explicit glosses for high-frequency divine names excluded from ID_STOPWORDS
+  // Explicit glosses for high-frequency divine names excluded from stopwords
   if (entry.bw === "Alh" || entry.bw === "{ll~ah") {
     const res = ["allah"];
     cache.set(cacheKey, res);
     return res;
   }
   if (entry.bw === "rbb" || entry.bw === "rab~") {
-    const res = ["tuhanmu", "tuhannya", "tuhanku", "tuhan"];
+    const res = isEn ? ["lord"] : ["tuhanmu", "tuhannya", "tuhanku", "tuhan"];
     cache.set(cacheKey, res);
     return res;
   }
 
+  const stopwords = isEn ? EN_STOPWORDS : ID_STOPWORDS;
+  const stemFn = isEn ? stemEnglishWord : stemIndonesianWord;
   const tokenIdx = mode === "lemma" ? 2 : 1;
-  const { stemDf, stemSurfaces } = getIndonesianStemIndex(verses);
+  const { stemDf, stemSurfaces } = getStemIndex(verses, lang);
   const N = verses.length;
   const cooc = new Map();
   let M = 0;
@@ -157,13 +201,13 @@ export function inferIndonesianGlossesForTerm(verses, lexicon, termId, mode = "r
     }
     if (!hasTerm) continue;
     M++;
-    const words = v.id.toLowerCase().match(/[a-z]{3,}/g);
+    const words = getVerseText(v, lang).toLowerCase().match(/[a-z]{3,}/g);
     if (!words) continue;
     const seen = new Set();
     for (const w of words) {
-      if (ID_STOPWORDS.has(w)) continue;
-      const st = stemIndonesianWord(w);
-      if (ID_STOPWORDS.has(st) || seen.has(st)) continue;
+      if (stopwords.has(w)) continue;
+      const st = stemFn(w);
+      if (stopwords.has(st) || seen.has(st)) continue;
       seen.add(st);
       cooc.set(st, (cooc.get(st) || 0) + 1);
     }
@@ -290,17 +334,17 @@ export function findLexiconMatches(lexicon, query, mode = "root", limit = 12) {
   return scored.slice(0, limit).map((s) => s.entry);
 }
 
-export function suggestTermsFromIndonesian(verses, lexicon, query, mode = "root", limit = 6) {
+export function suggestTermsFromIndonesian(verses, lexicon, query, mode = "root", limit = 6, lang = "id") {
   const raw = (query || "").trim();
   if (!raw || raw.length < 3 || HAS_ARABIC_RE.test(raw)) {
     return { matchedVerses: 0, matchedTerms: [], suggestions: [] };
   }
 
-  const terms = expandIndonesianTerms(raw);
-  const pat = buildIndonesianRegex(terms);
+  const terms = lang === "en" ? [raw.toLowerCase()] : expandIndonesianTerms(raw);
+  const pat = lang === "en" ? buildEnglishRegex(terms) : buildIndonesianRegex(terms);
   const matched = [];
   for (const v of verses) {
-    if (pat.test(v.id)) matched.push(v);
+    if (pat.test(getVerseText(v, lang))) matched.push(v);
   }
   const M = matched.length;
   if (M === 0) {
@@ -591,6 +635,7 @@ export function searchVerses(verses, lexicon, opts = {}) {
     juz = null,
     surah = null,
     topicId = null,
+    lang = "id",
   } = opts;
 
   const { rootByNormAr, rootByLatin } = getLexiconIndex(lexicon);
@@ -704,8 +749,9 @@ export function searchVerses(verses, lexicon, opts = {}) {
         }
       }
     } else {
-      const idTerms = expandIndonesianTerms(rawQuery);
-      const idHit = idTerms.some((t) => v.id.toLowerCase().includes(t));
+      const idTerms = lang === "en" ? [qLow] : expandIndonesianTerms(rawQuery);
+      const textLow = getVerseText(v, lang).toLowerCase();
+      const idHit = idTerms.some((t) => textLow.includes(t));
       const spans = new Set();
       if (matchedRoot) {
         for (const tk of v.tk) {
@@ -723,7 +769,8 @@ export function searchVerses(verses, lexicon, opts = {}) {
     }
   }
 
-  const matchedIndonesianTerms = !isArabicQuery && rawQuery ? expandIndonesianTerms(rawQuery) : [];
+  const matchedIndonesianTerms =
+    !isArabicQuery && rawQuery ? (lang === "en" ? [qLow] : expandIndonesianTerms(rawQuery)) : [];
   return { verseIds, matchSpansByVerse, matchedRoot, matchedIndonesianTerms };
 }
 

@@ -25,26 +25,32 @@
         <span class="brand-meta" id="corpus-meta">6.236 ayat · QAC v0.4 · Kemenag RI</span>
       </div>
       <nav class="tabs" role="tablist" aria-label="Modul eksplorasi">
-        <button class="tab-btn is-active" role="tab" id="tab-network" aria-selected="true" aria-controls="view-network" data-tab="network">
+        <button class="tab-btn is-active" role="tab" id="tab-network" aria-selected="true" aria-controls="view-network" data-tab="network" data-i18n="tabNetwork">
           Jejaring Kata
         </button>
-        <button class="tab-btn" role="tab" id="tab-miracles" aria-selected="false" aria-controls="view-miracles" data-tab="miracles">
+        <button class="tab-btn" role="tab" id="tab-miracles" aria-selected="false" aria-controls="view-miracles" data-tab="miracles" data-i18n="tabMiracles">
           Lab Mukjizat Kata
         </button>
-        <button class="tab-btn" role="tab" id="tab-explorer" aria-selected="false" aria-controls="view-explorer" data-tab="explorer">
+        <button class="tab-btn" role="tab" id="tab-explorer" aria-selected="false" aria-controls="view-explorer" data-tab="explorer" data-i18n="tabExplorer">
           Pencari &amp; Sebaran
         </button>
       </nav>
-      <div class="theme-switcher segmented" role="group" aria-label="Pilih tema tampilan">
-        <button type="button" class="seg-btn theme-btn" data-theme-choice="light" title="Tema Terang" aria-pressed="false">Terang</button>
-        <button type="button" class="seg-btn theme-btn" data-theme-choice="sepia" title="Tema Sepia Mushaf" aria-pressed="false">Sepia</button>
-        <button type="button" class="seg-btn theme-btn" data-theme-choice="dark" title="Tema Gelap" aria-pressed="false">Gelap</button>
+      <div class="topbar-controls">
+        <div class="lang-switcher segmented" role="group" aria-label="Pilih bahasa tampilan" data-i18n-aria="langGroupAria">
+          <button type="button" class="seg-btn lang-btn is-active" data-lang-choice="id" aria-pressed="true">ID</button>
+          <button type="button" class="seg-btn lang-btn" data-lang-choice="en" aria-pressed="false">EN</button>
+        </div>
+        <div class="theme-switcher segmented" role="group" aria-label="Pilih tema tampilan" data-i18n-aria="themeGroupAria">
+          <button type="button" class="seg-btn theme-btn" data-theme-choice="light" title="Tema Terang" aria-pressed="false" data-i18n="themeLight">Terang</button>
+          <button type="button" class="seg-btn theme-btn" data-theme-choice="sepia" title="Tema Sepia Mushaf" aria-pressed="false" data-i18n="themeSepia">Sepia</button>
+          <button type="button" class="seg-btn theme-btn" data-theme-choice="dark" title="Tema Gelap" aria-pressed="false" data-i18n="themeDark">Gelap</button>
+        </div>
       </div>
     </div>
   </header>
 
   <main class="app-main">
-    <div id="loading-banner" class="status-banner" role="status">
+    <div id="loading-banner" class="status-banner" role="status" data-i18n="loadingBanner">
       Memuat korpus Al-Qur'an (6.236 ayat &amp; indeks morfologi QAC v0.4)...
     </div>
     <div id="error-banner" class="status-banner is-error" role="alert" hidden></div>
@@ -54,7 +60,7 @@
       <div class="control-bar control-bar-compact">
         <div class="target-toolbar">
           <div class="autocomplete-wrap target-search-box">
-            <input id="net-search" type="search" autocomplete="off" aria-label="Cari kata untuk jejaring" placeholder="Cari kata (mis. kuda, hujan, sabar, surga) atau Arab..." />
+            <input id="net-search" type="search" autocomplete="off" aria-label="Cari kata untuk jejaring" data-i18n-aria="netSearchAria" data-i18n-placeholder="netSearchPlaceholder" placeholder="Cari kata (mis. kuda, hujan, sabar, surga) atau Arab..." />
             <div id="net-autocomplete" class="autocomplete-menu" hidden></div>
           </div>
           <div class="active-targets-inline">
@@ -66,35 +72,35 @@
         <div class="preset-toolbar">
           <div class="preset-group preset-scroll" id="net-presets" aria-label="Preset konsep"></div>
           <details id="net-filter-drawer" class="filter-drawer">
-            <summary class="btn btn-sm filter-summary">Filter &amp; Opsi</summary>
+            <summary class="btn btn-sm filter-summary" data-i18n="filterOptions">Filter &amp; Opsi</summary>
             <div class="filter-drawer-body">
               <div class="field field-compact">
-                <label>Mode Morfologi</label>
+                <label data-i18n="morphMode">Mode Morfologi</label>
                 <div class="segmented" role="group" aria-label="Mode morfologi">
-                  <button type="button" class="seg-btn is-active" data-net-mode="root">Akar Kata</button>
-                  <button type="button" class="seg-btn" data-net-mode="lemma">Lemma</button>
+                  <button type="button" class="seg-btn is-active" data-net-mode="root" data-i18n="rootLabel">Akar Kata</button>
+                  <button type="button" class="seg-btn" data-net-mode="lemma" data-i18n="lemmaLabel">Lemma</button>
                 </div>
               </div>
 
               <div class="field field-compact">
-                <label id="net-revelation-label">Periode Turun</label>
+                <label id="net-revelation-label" data-i18n="revelationPeriod">Periode Turun</label>
                 <div id="net-revelation-host" class="glass-select-host"></div>
               </div>
 
               <div class="field field-compact">
-                <label id="net-topic-label">Topik Ayat</label>
+                <label id="net-topic-label" data-i18n="verseTopic">Topik Ayat</label>
                 <div id="net-topic-host" class="glass-select-host"></div>
               </div>
 
               <div class="field field-slider">
-                <label for="net-topn">Kata pendamping: <strong id="net-topn-val">12</strong></label>
+                <label for="net-topn"><span data-i18n="companionWords">Kata pendamping</span>: <strong id="net-topn-val">12</strong></label>
                 <input id="net-topn" type="range" min="6" max="24" step="1" value="12" />
               </div>
 
               <button type="button" id="net-hide-common" class="glass-switch-row" role="switch" aria-checked="true">
                 <span class="glass-switch-copy">
-                  <span class="glass-switch-title">Sembunyikan kata ultra-umum</span>
-                  <span class="glass-switch-sub">Saring kata sangat sering agar kaitan tematik menonjol</span>
+                  <span class="glass-switch-title" data-i18n="hideCommonTitle">Sembunyikan kata ultra-umum</span>
+                  <span class="glass-switch-sub" data-i18n="hideCommonSub">Saring kata sangat sering agar kaitan tematik menonjol</span>
                 </span>
                 <span class="glass-switch-track" aria-hidden="true">
                   <span class="glass-switch-thumb"></span>
@@ -109,24 +115,24 @@
         <div class="card graph-card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Graf Co-occurrence Ayat</h2>
-              <p class="card-sub">Ketuk kata atau garis penghubung untuk membaca ayat aslinya.</p>
+              <h2 class="card-title" data-i18n="graphTitle">Graf Co-occurrence Ayat</h2>
+              <p class="card-sub" data-i18n="graphSub">Ketuk kata atau garis penghubung untuk membaca ayat aslinya.</p>
             </div>
             <div class="graph-tools">
-              <button type="button" class="btn btn-sm" id="btn-toggle-drag" aria-pressed="false" title="Aktifkan geser simpul & kanvas">Geser</button>
+              <button type="button" class="btn btn-sm" id="btn-toggle-drag" aria-pressed="false" title="Aktifkan geser simpul & kanvas" data-i18n="btnDrag">Geser</button>
               <button type="button" class="btn btn-sm" id="btn-zoom-in" title="Perbesar">+</button>
               <button type="button" class="btn btn-sm" id="btn-zoom-out" title="Perkecil">−</button>
-              <button type="button" class="btn btn-sm" id="btn-zoom-reset">Reset</button>
+              <button type="button" class="btn btn-sm" id="btn-zoom-reset" data-i18n="btnReset">Reset</button>
             </div>
           </div>
           <div class="graph-stage">
             <svg id="network-svg" class="network-svg" viewBox="0 0 760 520" role="img" aria-label="Graf kaitan antar kata Al-Qur'an"></svg>
           </div>
           <div class="graph-legend">
-            <span class="legend-item"><span class="swatch swatch-t0"></span>Kata pusat 1</span>
-            <span class="legend-item"><span class="swatch swatch-t1"></span>Kata pusat 2</span>
-            <span class="legend-item"><span class="swatch swatch-t2"></span>Kata pusat 3</span>
-            <span class="legend-item"><span class="swatch swatch-nb"></span>Kata pendamping (tebal garis = jumlah ayat bersama)</span>
+            <span class="legend-item"><span class="swatch swatch-t0"></span><span data-i18n="legendCenter1">Kata pusat 1</span></span>
+            <span class="legend-item"><span class="swatch swatch-t1"></span><span data-i18n="legendCenter2">Kata pusat 2</span></span>
+            <span class="legend-item"><span class="swatch swatch-t2"></span><span data-i18n="legendCenter3">Kata pusat 3</span></span>
+            <span class="legend-item"><span class="swatch swatch-nb"></span><span data-i18n="legendNeighbor">Kata pendamping (tebal garis = jumlah ayat bersama)</span></span>
           </div>
         </div>
 
@@ -146,10 +152,10 @@
 
   <footer class="site-footer">
     <div class="footer-inner" id="footer-attributions">
-      <p>
+      <p data-i18n-html="footerLicense">
         <strong>Quran Explorer</strong> — Lisensi kode <strong>GNU GPL-3.0</strong> · Penggunaan data <strong>Non-komersial</strong>.
       </p>
-      <p class="footer-sources">
+      <p class="footer-sources" data-i18n-html="footerSources">
         Terjemahan Bahasa Indonesia resmi: Kementerian Agama RI melalui
         <a href="https://tanzil.net/trans/" target="_blank" rel="noopener">Tanzil Project</a> (<code>id.indonesian</code>) ·
         Morfologi akar/lemma/POS: <a href="https://corpus.quran.com/" target="_blank" rel="noopener">Quranic Arabic Corpus v0.4</a> (Kais Dukes, University of Leeds) ·
