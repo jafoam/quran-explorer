@@ -10,9 +10,35 @@ import {
   suggestTermsFromIndonesian,
 } from "./engine.js";
 import { renderGraph } from "./graph.js";
+import { createGlassSelect } from "./glass-select.js";
 import { initMiraclesView } from "./miracles-view.js";
 import { initExplorerView } from "./explorer-view.js";
 import { buildRootCheckUrl, escapeHtml, renderVerseList } from "./verse-panel.js";
+
+function setupThemeSwitcher() {
+  const buttons = document.querySelectorAll("[data-theme-choice]");
+  const applyTheme = (theme, persist = false) => {
+    const valid = theme === "light" || theme === "sepia" || theme === "dark" ? theme : "light";
+    document.documentElement.setAttribute("data-theme", valid);
+    buttons.forEach((btn) => {
+      const active = btn.dataset.themeChoice === valid;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    if (persist) {
+      try {
+        localStorage.setItem("qe-theme", valid);
+      } catch (_) {}
+    }
+  };
+
+  const initial = document.documentElement.getAttribute("data-theme") || "light";
+  applyTheme(initial, false);
+
+  buttons.forEach((btn) => {
+    btn.addEventListener("click", () => applyTheme(btn.dataset.themeChoice, true));
+  });
+}
 
 const state = {
   meta: null,
@@ -309,26 +335,38 @@ function setupNetworkControls() {
     });
   });
 
-  // Topic dropdown
-  const topicSel = document.getElementById("net-topic");
-  for (const t of state.meta.topics) {
-    const opt = document.createElement("option");
-    opt.value = String(t.id);
-    opt.textContent = `${t.name} (${t.verse_count})`;
-    topicSel.appendChild(opt);
-  }
-  topicSel.addEventListener("change", () => {
-    state.network.topicId = topicSel.value ? Number(topicSel.value) : null;
-    state.network.selection = null;
-    refreshNetwork();
+  // Topic dropdown (GlassSelect)
+  const topicOptions = [
+    { value: "", label: `Semua Topik (${state.meta.topics.length})` },
+    ...state.meta.topics.map((t) => ({ value: String(t.id), label: `${t.name} (${t.verse_count})` })),
+  ];
+  createGlassSelect(document.getElementById("net-topic-host"), {
+    id: "net-topic",
+    ariaLabelledBy: "net-topic-label",
+    options: topicOptions,
+    value: "",
+    onChange(val) {
+      state.network.topicId = val ? Number(val) : null;
+      state.network.selection = null;
+      refreshNetwork();
+    },
   });
 
-  // Revelation dropdown
-  const revSel = document.getElementById("net-revelation");
-  revSel.addEventListener("change", () => {
-    state.network.revelation = revSel.value;
-    state.network.selection = null;
-    refreshNetwork();
+  // Revelation dropdown (GlassSelect)
+  createGlassSelect(document.getElementById("net-revelation-host"), {
+    id: "net-revelation",
+    ariaLabelledBy: "net-revelation-label",
+    options: [
+      { value: "all", label: "Semua (Makkiyah & Madaniyah)" },
+      { value: "M", label: "Makkiyah saja" },
+      { value: "D", label: "Madaniyah saja" },
+    ],
+    value: "all",
+    onChange(val) {
+      state.network.revelation = val;
+      state.network.selection = null;
+      refreshNetwork();
+    },
   });
 
   // Top-N slider
@@ -340,10 +378,11 @@ function setupNetworkControls() {
     refreshNetwork();
   });
 
-  // Hide ultra-common toggle
+  // Hide ultra-common toggle switch
   const hideCommon = document.getElementById("net-hide-common");
-  hideCommon.addEventListener("change", () => {
-    state.network.hideUltraCommon = hideCommon.checked;
+  hideCommon.addEventListener("click", () => {
+    state.network.hideUltraCommon = !state.network.hideUltraCommon;
+    hideCommon.setAttribute("aria-checked", String(state.network.hideUltraCommon));
     refreshNetwork();
   });
 
@@ -461,6 +500,8 @@ function setupNetworkControls() {
 }
 
 async function init() {
+  setupThemeSwitcher();
+
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });

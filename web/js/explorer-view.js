@@ -10,6 +10,7 @@ import {
   suggestTermsFromIndonesian,
 } from "./engine.js";
 import { buildRootCheckUrl, buildVerseCheckLinks, escapeHtml, renderVerseList } from "./verse-panel.js";
+import { createGlassSelect } from "./glass-select.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -43,40 +44,23 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
           <summary class="btn btn-sm filter-summary">Filter Surah, Juz &amp; Topik</summary>
           <div class="filter-drawer-body">
             <div class="field field-compact">
-              <label for="exp-rev">Periode Turun</label>
-              <select id="exp-rev">
-                <option value="all">Semua</option>
-                <option value="M">Makkiyah</option>
-                <option value="D">Madaniyah</option>
-              </select>
+              <label id="exp-rev-label">Periode Turun</label>
+              <div id="exp-rev-host" class="glass-select-host"></div>
             </div>
 
             <div class="field field-compact">
-              <label for="exp-juz">Juz</label>
-              <select id="exp-juz">
-                <option value="">Semua Juz (1–30)</option>
-                ${Array.from({ length: 30 }, (_, i) => `<option value="${i + 1}">Juz ${i + 1}</option>`).join("")}
-              </select>
+              <label id="exp-juz-label">Juz</label>
+              <div id="exp-juz-host" class="glass-select-host"></div>
             </div>
 
             <div class="field field-compact">
-              <label for="exp-surah">Surah</label>
-              <select id="exp-surah">
-                <option value="">Semua Surah (1–114)</option>
-                ${state.meta.surahs
-                  .map((s) => `<option value="${s.no}">${s.no}. ${escapeHtml(s.name_roman)}</option>`)
-                  .join("")}
-              </select>
+              <label id="exp-surah-label">Surah</label>
+              <div id="exp-surah-host" class="glass-select-host"></div>
             </div>
 
             <div class="field field-compact">
-              <label for="exp-topic">Topik Ayat</label>
-              <select id="exp-topic">
-                <option value="">Semua Topik (15)</option>
-                ${state.meta.topics
-                  .map((t) => `<option value="${t.id}">${escapeHtml(t.name)} (${t.verse_count})</option>`)
-                  .join("")}
-              </select>
+              <label id="exp-topic-label">Topik Ayat</label>
+              <div id="exp-topic-host" class="glass-select-host"></div>
             </div>
           </div>
         </details>
@@ -106,10 +90,6 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
   `;
 
   const queryInput = containerEl.querySelector("#exp-query");
-  const revSel = containerEl.querySelector("#exp-rev");
-  const juzSel = containerEl.querySelector("#exp-juz");
-  const surahSel = containerEl.querySelector("#exp-surah");
-  const topicSel = containerEl.querySelector("#exp-topic");
   const clearSurahBtn = containerEl.querySelector("#exp-clear-surah");
   const rootHint = containerEl.querySelector("#exp-root-hint");
   const chartSub = containerEl.querySelector("#exp-chart-sub");
@@ -119,6 +99,63 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
   if (expFilterDrawer && window.innerWidth >= 980) {
     expFilterDrawer.open = true;
   }
+
+  createGlassSelect(containerEl.querySelector("#exp-rev-host"), {
+    id: "exp-rev",
+    ariaLabelledBy: "exp-rev-label",
+    options: [
+      { value: "all", label: "Semua" },
+      { value: "M", label: "Makkiyah" },
+      { value: "D", label: "Madaniyah" },
+    ],
+    value: "all",
+    onChange(val) {
+      local.revelation = val;
+      refresh();
+    },
+  });
+
+  createGlassSelect(containerEl.querySelector("#exp-juz-host"), {
+    id: "exp-juz",
+    ariaLabelledBy: "exp-juz-label",
+    options: [
+      { value: "", label: "Semua Juz (1–30)" },
+      ...Array.from({ length: 30 }, (_, i) => ({ value: String(i + 1), label: `Juz ${i + 1}` })),
+    ],
+    value: "",
+    onChange(val) {
+      local.juz = val ? Number(val) : null;
+      refresh();
+    },
+  });
+
+  const surahSelect = createGlassSelect(containerEl.querySelector("#exp-surah-host"), {
+    id: "exp-surah",
+    ariaLabelledBy: "exp-surah-label",
+    options: [
+      { value: "", label: "Semua Surah (1–114)" },
+      ...state.meta.surahs.map((s) => ({ value: String(s.no), label: `${s.no}. ${s.name_roman}` })),
+    ],
+    value: "",
+    onChange(val) {
+      local.surah = val ? Number(val) : null;
+      refresh();
+    },
+  });
+
+  createGlassSelect(containerEl.querySelector("#exp-topic-host"), {
+    id: "exp-topic",
+    ariaLabelledBy: "exp-topic-label",
+    options: [
+      { value: "", label: `Semua Topik (${state.meta.topics.length})` },
+      ...state.meta.topics.map((t) => ({ value: String(t.id), label: `${t.name} (${t.verse_count})` })),
+    ],
+    value: "",
+    onChange(val) {
+      local.topicId = val ? Number(val) : null;
+      refresh();
+    },
+  });
 
   let debounceTimer = null;
 
@@ -142,7 +179,11 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
       rect.setAttribute("rx", "1.5");
       rect.setAttribute(
         "fill",
-        d.count === 0 ? "#e5e3dc" : d.revelation === "Meccan" ? "#0f766e" : "#b45309"
+        d.count === 0
+          ? "var(--surah-bar-empty)"
+          : d.revelation === "Meccan"
+            ? "var(--primary)"
+            : "var(--secondary)"
       );
       rect.setAttribute(
         "class",
@@ -158,7 +199,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
       });
       rect.addEventListener("click", () => {
         local.surah = local.surah === d.surah ? null : d.surah;
-        surahSel.value = local.surah ? String(local.surah) : "";
+        surahSelect.setValue(local.surah ? String(local.surah) : "");
         refresh();
       });
 
@@ -170,7 +211,7 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
         lbl.setAttribute("y", "130");
         lbl.setAttribute("text-anchor", "middle");
         lbl.setAttribute("font-size", "10");
-        lbl.setAttribute("fill", "#57534e");
+        lbl.setAttribute("fill", "var(--text-muted)");
         lbl.textContent = String(d.surah);
         surahSvg.appendChild(lbl);
       }
@@ -369,29 +410,9 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     }, 120);
   });
 
-  revSel.addEventListener("change", () => {
-    local.revelation = revSel.value;
-    refresh();
-  });
-
-  juzSel.addEventListener("change", () => {
-    local.juz = juzSel.value ? Number(juzSel.value) : null;
-    refresh();
-  });
-
-  surahSel.addEventListener("change", () => {
-    local.surah = surahSel.value ? Number(surahSel.value) : null;
-    refresh();
-  });
-
-  topicSel.addEventListener("change", () => {
-    local.topicId = topicSel.value ? Number(topicSel.value) : null;
-    refresh();
-  });
-
   clearSurahBtn.addEventListener("click", () => {
     local.surah = null;
-    surahSel.value = "";
+    surahSelect.setValue("");
     refresh();
   });
 

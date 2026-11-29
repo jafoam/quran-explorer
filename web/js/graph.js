@@ -4,7 +4,7 @@
  */
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const TARGET_COLORS = ["#0f766e", "#b45309", "#3730a3", "#be123c"];
+const TARGET_COLORS = ["var(--primary)", "var(--secondary)", "var(--tertiary)", "var(--danger)"];
 
 function el(tag, attrs = {}) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -36,7 +36,7 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
       x: cx,
       y: cy,
       "text-anchor": "middle",
-      fill: "#57534e",
+      fill: "var(--text-muted)",
       "font-size": 14,
     });
     txt.textContent = "Pilih preset atau ketik kata (mis. kuda, sabar, hujan) di atas.";
@@ -185,7 +185,15 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
     const strokeW = 1.5 + (e.weight / maxWeight) * 5;
     const hit = el("line", { class: "graph-edge-hit" });
     const line = el("line", { class: "graph-edge-line", "stroke-width": strokeW.toFixed(1) });
-    const badgeBg = el("rect", { rx: 4, ry: 4, width: 26, height: 16, fill: "#ffffff", stroke: "#dfdcd3" });
+    const badgeBg = el("rect", {
+      class: "graph-edge-badge",
+      rx: 6,
+      ry: 6,
+      width: 28,
+      height: 17,
+      fill: "var(--graph-badge-bg)",
+      stroke: "var(--glass-border)",
+    });
     const label = el("text", { class: "graph-edge-label", "text-anchor": "middle", dy: "0.35em" });
     label.textContent = String(e.weight);
 
@@ -210,10 +218,10 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
   const nodeEls = [];
   for (const n of simNodes) {
     const isSelected = selectedType === "node" && selectedKey === n.id;
-    const fill = n.isTarget ? TARGET_COLORS[n.targetIndex % TARGET_COLORS.length] : "#ffffff";
-    const stroke = n.isTarget ? fill : "#94a3b8";
-    const textColor = n.isTarget ? "#ffffff" : "#18181b";
-    const subColor = n.isTarget ? "rgba(255,255,255,0.86)" : "#57534e";
+    const fill = n.isTarget ? TARGET_COLORS[n.targetIndex % TARGET_COLORS.length] : "var(--graph-node-bg)";
+    const stroke = n.isTarget ? "var(--graph-target-stroke)" : "var(--graph-node-stroke)";
+    const textColor = n.isTarget ? "#ffffff" : "var(--text)";
+    const subColor = n.isTarget ? "rgba(255,255,255,0.88)" : "var(--text-muted)";
 
     const g = el("g", {
       class: `graph-node${isSelected ? " is-selected" : ""}`,
@@ -322,8 +330,8 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
       }
       const mx = (x1 + x2) / 2;
       const my = (y1 + y2) / 2;
-      badgeBg.setAttribute("x", (mx - 13).toFixed(1));
-      badgeBg.setAttribute("y", (my - 8).toFixed(1));
+      badgeBg.setAttribute("x", (mx - 14).toFixed(1));
+      badgeBg.setAttribute("y", (my - 8.5).toFixed(1));
       label.setAttribute("x", mx.toFixed(1));
       label.setAttribute("y", my.toFixed(1));
     }

@@ -4,6 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Quran Explorer — Kaitan Kata &amp; Audit Morfologi Al-Qur'an</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("qe-theme");
+        var theme = saved === "light" || saved === "sepia" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -24,6 +35,11 @@
           Pencari &amp; Sebaran
         </button>
       </nav>
+      <div class="theme-switcher segmented" role="group" aria-label="Pilih tema tampilan">
+        <button type="button" class="seg-btn theme-btn" data-theme-choice="light" title="Tema Terang" aria-pressed="false">Terang</button>
+        <button type="button" class="seg-btn theme-btn" data-theme-choice="sepia" title="Tema Sepia Mushaf" aria-pressed="false">Sepia</button>
+        <button type="button" class="seg-btn theme-btn" data-theme-choice="dark" title="Tema Gelap" aria-pressed="false">Gelap</button>
+      </div>
     </div>
   </header>
 
@@ -61,19 +77,13 @@
               </div>
 
               <div class="field field-compact">
-                <label for="net-revelation">Periode Turun</label>
-                <select id="net-revelation">
-                  <option value="all">Semua (Makkiyah &amp; Madaniyah)</option>
-                  <option value="M">Makkiyah saja</option>
-                  <option value="D">Madaniyah saja</option>
-                </select>
+                <label id="net-revelation-label">Periode Turun</label>
+                <div id="net-revelation-host" class="glass-select-host"></div>
               </div>
 
               <div class="field field-compact">
-                <label for="net-topic">Topik Ayat</label>
-                <select id="net-topic">
-                  <option value="">Semua Topik (15)</option>
-                </select>
+                <label id="net-topic-label">Topik Ayat</label>
+                <div id="net-topic-host" class="glass-select-host"></div>
               </div>
 
               <div class="field field-slider">
@@ -81,10 +91,15 @@
                 <input id="net-topn" type="range" min="6" max="24" step="1" value="12" />
               </div>
 
-              <label class="checkbox-field">
-                <input id="net-hide-common" type="checkbox" checked />
-                <span>Sembunyikan kata ultra-umum</span>
-              </label>
+              <button type="button" id="net-hide-common" class="glass-switch-row" role="switch" aria-checked="true">
+                <span class="glass-switch-copy">
+                  <span class="glass-switch-title">Sembunyikan kata ultra-umum</span>
+                  <span class="glass-switch-sub">Saring kata sangat sering agar kaitan tematik menonjol</span>
+                </span>
+                <span class="glass-switch-track" aria-hidden="true">
+                  <span class="glass-switch-thumb"></span>
+                </span>
+              </button>
             </div>
           </details>
         </div>

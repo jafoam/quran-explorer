@@ -187,7 +187,7 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
               </div>
               <div class="bar-track"><div class="bar-fill${barColor}" style="width:${Math.round((pop.count / maxCount) * 100)}%"></div></div>
               <div class="forms-strip" style="margin-top:6px">
-                <span class="tag" style="background:#fef2f2;border-color:#fecaca;color:#991b1b">Dikecualikan: ${pop.excluded_count}</span>
+                <span class="tag tag-danger">Dikecualikan: ${pop.excluded_count}</span>
                 ${(pop.excluded_summary || [])
                   .map((ex) => `<span class="tag">${escapeHtml(ex.reason)}: ${ex.count}</span>`)
                   .join("")}
