@@ -6,7 +6,7 @@
 import { t } from "./i18n.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const TARGET_COLORS = ["var(--primary)", "var(--secondary)", "var(--tertiary)", "var(--danger)"];
+const TARGET_GRADIENTS = ["orb-t0", "orb-t1", "orb-t2", "orb-t3"];
 
 function el(tag, attrs = {}) {
   const node = document.createElementNS(SVG_NS, tag);
@@ -14,6 +14,69 @@ function el(tag, attrs = {}) {
     node.setAttribute(k, String(v));
   }
   return node;
+}
+
+function buildGlassDefs() {
+  const defs = el("defs");
+
+  const addRadial = (id, stops) => {
+    const g = el("radialGradient", { id, cx: "32%", cy: "26%", r: "74%" });
+    for (const [offset, color, opacity] of stops) {
+      g.appendChild(el("stop", { offset, "stop-color": color, "stop-opacity": opacity }));
+    }
+    defs.appendChild(g);
+  };
+
+  // Tinted Liquid Glass orb gradients (preserve brand palette via CSS vars)
+  addRadial("orb-t0", [
+    ["0%", "var(--graph-t0-hi)", "0.94"],
+    ["62%", "var(--primary)", "0.86"],
+    ["100%", "var(--graph-t0-lo)", "0.92"],
+  ]);
+  addRadial("orb-t1", [
+    ["0%", "var(--graph-t1-hi)", "0.94"],
+    ["62%", "var(--secondary)", "0.86"],
+    ["100%", "var(--graph-t1-lo)", "0.92"],
+  ]);
+  addRadial("orb-t2", [
+    ["0%", "var(--graph-t2-hi)", "0.94"],
+    ["62%", "var(--tertiary)", "0.86"],
+    ["100%", "var(--graph-t2-lo)", "0.92"],
+  ]);
+  addRadial("orb-t3", [
+    ["0%", "var(--graph-t3-hi)", "0.94"],
+    ["62%", "var(--danger)", "0.86"],
+    ["100%", "var(--graph-t3-lo)", "0.92"],
+  ]);
+
+  // Clear frosted Liquid Glass lens for neighbor nodes
+  addRadial("orb-nb", [
+    ["0%", "var(--graph-nb-hi)", "0.92"],
+    ["68%", "var(--graph-nb-mid)", "0.78"],
+    ["100%", "var(--graph-nb-lo)", "0.86"],
+  ]);
+
+  // Top-left specular highlight dome sheen
+  const sheen = el("linearGradient", { id: "glass-sheen", x1: "15%", y1: "0%", x2: "70%", y2: "100%" });
+  sheen.appendChild(el("stop", { offset: "0%", "stop-color": "#ffffff", "stop-opacity": "0.62" }));
+  sheen.appendChild(el("stop", { offset: "55%", "stop-color": "#ffffff", "stop-opacity": "0.14" }));
+  sheen.appendChild(el("stop", { offset: "100%", "stop-color": "#ffffff", "stop-opacity": "0" }));
+  defs.appendChild(sheen);
+
+  // Directional specular rim strokes
+  const rimTarget = el("linearGradient", { id: "glass-rim-target", x1: "0%", y1: "0%", x2: "100%", y2: "100%" });
+  rimTarget.appendChild(el("stop", { offset: "0%", "stop-color": "#ffffff", "stop-opacity": "0.78" }));
+  rimTarget.appendChild(el("stop", { offset: "48%", "stop-color": "#ffffff", "stop-opacity": "0.18" }));
+  rimTarget.appendChild(el("stop", { offset: "100%", "stop-color": "#ffffff", "stop-opacity": "0.38" }));
+  defs.appendChild(rimTarget);
+
+  const rimNb = el("linearGradient", { id: "glass-rim-nb", x1: "0%", y1: "0%", x2: "100%", y2: "100%" });
+  rimNb.appendChild(el("stop", { offset: "0%", "stop-color": "var(--graph-rim-hi)", "stop-opacity": "0.95" }));
+  rimNb.appendChild(el("stop", { offset: "52%", "stop-color": "var(--graph-rim-mid)", "stop-opacity": "0.45" }));
+  rimNb.appendChild(el("stop", { offset: "100%", "stop-color": "var(--graph-rim-lo)", "stop-opacity": "0.7" }));
+  defs.appendChild(rimNb);
+
+  return defs;
 }
 
 export function renderGraph(svgEl, graphData, handlers = {}) {
@@ -161,6 +224,7 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
   let scale = 1;
   let tx = 0;
   let ty = 0;
+  svgEl.appendChild(buildGlassDefs());
   const viewport = el("g");
   svgEl.appendChild(viewport);
 
@@ -189,12 +253,13 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
     const line = el("line", { class: "graph-edge-line", "stroke-width": strokeW.toFixed(1) });
     const badgeBg = el("rect", {
       class: "graph-edge-badge",
-      rx: 6,
-      ry: 6,
-      width: 28,
-      height: 17,
+      rx: 9,
+      ry: 9,
+      width: 30,
+      height: 18,
       fill: "var(--graph-badge-bg)",
-      stroke: "var(--glass-border)",
+      stroke: "var(--graph-rim-mid)",
+      "stroke-width": 1,
     });
     const label = el("text", { class: "graph-edge-label", "text-anchor": "middle", dy: "0.35em" });
     label.textContent = String(e.weight);
@@ -220,24 +285,45 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
   const nodeEls = [];
   for (const n of simNodes) {
     const isSelected = selectedType === "node" && selectedKey === n.id;
-    const fill = n.isTarget ? TARGET_COLORS[n.targetIndex % TARGET_COLORS.length] : "var(--graph-node-bg)";
-    const stroke = n.isTarget ? "var(--graph-target-stroke)" : "var(--graph-node-stroke)";
+    const fill = n.isTarget
+      ? `url(#${TARGET_GRADIENTS[n.targetIndex % TARGET_GRADIENTS.length]})`
+      : "url(#orb-nb)";
+    const stroke = n.isTarget ? "url(#glass-rim-target)" : "url(#glass-rim-nb)";
     const textColor = n.isTarget ? "#ffffff" : "var(--text)";
-    const subColor = n.isTarget ? "rgba(255,255,255,0.88)" : "var(--text-muted)";
+    const subColor = n.isTarget ? "rgba(255,255,255,0.9)" : "var(--text-muted)";
 
     const g = el("g", {
-      class: `graph-node${isSelected ? " is-selected" : ""}`,
+      class: `graph-node${n.isTarget ? " is-target" : " is-neighbor"}${isSelected ? " is-selected" : ""}`,
       tabindex: "0",
       role: "button",
       "aria-label": `${n.ar} (${n.latin}), ${n.filteredVerseCount} ayat`,
     });
 
+    const body = el("g", { class: "graph-node-body" });
+
+    const halo = el("circle", {
+      class: "graph-node-halo",
+      r: n.r + 4.5,
+      fill: "none",
+    });
+
     const circle = el("circle", {
+      class: "graph-node-orb",
       r: n.r,
       fill,
       stroke,
-      "stroke-width": n.isTarget ? 2 : 1.5,
+      "stroke-width": n.isTarget ? 1.5 : 1.25,
     });
+
+    const sheen = el("ellipse", {
+      class: "graph-node-sheen",
+      cx: (-n.r * 0.14).toFixed(1),
+      cy: (-n.r * 0.42).toFixed(1),
+      rx: (n.r * 0.62).toFixed(1),
+      ry: (n.r * 0.34).toFixed(1),
+      fill: "url(#glass-sheen)",
+    });
+
     const arText = el("text", {
       class: "graph-node-ar",
       "text-anchor": "middle",
@@ -255,7 +341,8 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
     });
     subText.textContent = t("graphVerseUnit", { n: n.filteredVerseCount });
 
-    g.append(circle, arText, subText);
+    body.append(halo, circle, sheen, arText, subText);
+    g.appendChild(body);
     nodesLayer.appendChild(g);
 
     // Scroll-safe click by default; drag enabled only when moveEnabled is true
@@ -332,8 +419,8 @@ export function renderGraph(svgEl, graphData, handlers = {}) {
       }
       const mx = (x1 + x2) / 2;
       const my = (y1 + y2) / 2;
-      badgeBg.setAttribute("x", (mx - 14).toFixed(1));
-      badgeBg.setAttribute("y", (my - 8.5).toFixed(1));
+      badgeBg.setAttribute("x", (mx - 15).toFixed(1));
+      badgeBg.setAttribute("y", (my - 9).toFixed(1));
       label.setAttribute("x", mx.toFixed(1));
       label.setAttribute("y", my.toFixed(1));
     }
