@@ -1146,8 +1146,16 @@ summary:focus-visible,
   flex-wrap: nowrap;
   overflow-x: auto;
   max-width: 100%;
-  padding: 2px 1px 4px;
-  scrollbar-width: thin;
+  padding: 2px 14px 4px 1px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+}
+
+.preset-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .preset-scroll .btn {
@@ -1973,32 +1981,45 @@ summary:focus-visible,
   }
 
   .network-svg {
-    height: 360px;
+    height: 350px;
   }
 
+  /* Compact 2-row floating topbar */
   .topbar {
-    padding: 8px 10px 0;
+    padding: 6px 10px 0;
   }
 
   .topbar-inner {
-    padding: 8px 10px;
+    padding: 7px 10px;
     min-height: 0;
-    gap: 8px;
+    gap: 6px;
     border-radius: var(--radius-md);
   }
 
   .brand {
-    padding: 2px 2px 0;
+    padding: 0 2px;
     flex: 1 1 auto;
-    justify-content: space-between;
+    min-width: 0;
   }
 
   .brand-title {
-    font-size: 0.98rem;
+    font-size: 0.94rem;
+    white-space: nowrap;
   }
 
   .brand-meta {
     display: none;
+  }
+
+  .topbar-controls {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .lang-btn,
+  .theme-btn {
+    padding: 4px 7px;
+    font-size: 0.72rem;
   }
 
   .tabs {
@@ -2006,12 +2027,13 @@ summary:focus-visible,
     width: 100%;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 3px;
+    gap: 2px;
+    padding: 2px;
   }
 
   .tab-btn {
-    padding: 6px 6px;
-    font-size: 0.78rem;
+    padding: 6px 4px;
+    font-size: 0.74rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2019,21 +2041,202 @@ summary:focus-visible,
   }
 
   .app-main {
-    padding: 12px 12px 24px;
+    padding: 10px 10px 24px;
   }
 
   .control-bar,
   .control-bar-compact {
     padding: 10px 12px;
     margin-bottom: 12px;
+    gap: 8px;
+    border-radius: var(--radius-md);
   }
 
+  .target-toolbar {
+    gap: 8px;
+  }
+
+  .target-search-box {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .active-targets-inline {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .summary-inline {
+    margin-left: 0;
+    width: 100%;
+    font-size: 0.76rem;
+  }
+
+  /* Clean full-width grid inside Filter & Opsi drawer (no half-width clipped pills) */
+  .filter-drawer-body {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .field,
+  .field-compact,
+  .field-slider {
+    min-width: 0;
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .field .segmented {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .field .seg-btn {
+    text-align: center;
+  }
+
+  .glass-switch-row {
+    width: 100%;
+    padding: 8px 12px;
+  }
+
+  /* Graph & Surah chart headers: stack title above single-row tool bar */
   .card-header {
-    padding: 10px 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .graph-tools {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr 1.2fr;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .graph-tools .btn {
+    width: 100%;
+    padding: 6px 8px;
+  }
+
+  /* Tab 2: Miracles toolbar, layers, and 2x2 audit tabs */
+  .section-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .section-toolbar .segmented {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .section-toolbar .seg-btn {
+    text-align: center;
+    font-size: 0.78rem;
+    padding: 6px 6px;
+  }
+
+  .study-detail {
+    padding: 14px 12px;
+  }
+
+  .layer-row-top {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+
+  .audit-tabs {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .audit-tabs .segmented {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .audit-tabs .preset-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  .audit-tabs .preset-group .btn {
+    width: 100%;
+    padding: 6px 8px;
+    font-size: 0.76rem;
+    text-align: center;
+    line-height: 1.25;
+  }
+
+  .verse-list-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  /* Tab 3: Explorer surah header & KWIC table readability */
+  .surah-chart-card .sel-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .surah-chart-card .segmented {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .surah-chart-card .seg-btn {
+    text-align: center;
+    font-size: 0.78rem;
+  }
+
+  .concordance-table {
+    min-width: 520px;
+  }
+
+  .concordance-table th,
+  .concordance-table td {
+    padding: 8px 8px;
+  }
+
+  .kwic-before,
+  .kwic-after {
+    font-size: 1.2rem;
+    line-height: 1.8;
+  }
+
+  .kwic-match {
+    font-size: 1.3rem;
+    line-height: 1.8;
   }
 
   .ar-text {
     font-size: 1.6rem;
     line-height: 2.25;
+  }
+}
+
+@media (max-width: 420px) {
+  .brand-title {
+    font-size: 0.88rem;
+  }
+
+  .lang-btn,
+  .theme-btn {
+    padding: 4px 6px;
+    font-size: 0.7rem;
   }
 }
