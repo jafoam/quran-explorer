@@ -52,23 +52,23 @@
   --graph-target-stroke: rgba(255, 255, 255, 0.55);
   --graph-edge-stroke: rgba(100, 116, 139, 0.42);
   --graph-badge-bg: rgba(255, 255, 255, 0.78);
-  --graph-t0-hi: #34d399;
+  --graph-t0-hi: #148a80;
   --graph-t0-lo: #0b5d56;
-  --graph-t1-hi: #fbbf24;
+  --graph-t1-hi: #ca6411;
   --graph-t1-lo: #92400e;
-  --graph-t2-hi: #818cf8;
+  --graph-t2-hi: #4840ba;
   --graph-t2-lo: #2e2882;
-  --graph-t3-hi: #fb7185;
+  --graph-t3-hi: #d12a2a;
   --graph-t3-lo: #9f1239;
   --graph-nb-hi: #ffffff;
-  --graph-nb-mid: #f1f5f4;
-  --graph-nb-lo: #e2ebe8;
+  --graph-nb-mid: #f7faf9;
+  --graph-nb-lo: #eef3f2;
   --graph-rim-hi: #ffffff;
-  --graph-rim-mid: rgba(15, 23, 20, 0.22);
-  --graph-rim-lo: rgba(255, 255, 255, 0.8);
-  --graph-dot: rgba(15, 23, 20, 0.08);
-  --graph-orb-shadow: drop-shadow(0 6px 12px rgba(15, 23, 20, 0.14)) drop-shadow(0 1px 3px rgba(15, 23, 20, 0.08));
-  --graph-target-shadow: drop-shadow(0 10px 18px rgba(15, 118, 110, 0.26)) drop-shadow(0 2px 5px rgba(15, 23, 20, 0.16));
+  --graph-rim-mid: rgba(15, 23, 20, 0.16);
+  --graph-rim-lo: rgba(15, 23, 20, 0.12);
+  --graph-dot: rgba(15, 23, 20, 0.06);
+  --graph-orb-shadow: drop-shadow(0 3px 8px rgba(15, 23, 20, 0.08)) drop-shadow(0 1px 2px rgba(15, 23, 20, 0.06));
+  --graph-target-shadow: drop-shadow(0 6px 14px rgba(15, 23, 20, 0.16)) drop-shadow(0 2px 4px rgba(15, 23, 20, 0.1));
   --surah-bar-empty: #dfe6e4;
 
   /* Liquid Glass optical tokens (Light) */
@@ -173,23 +173,23 @@
   --graph-target-stroke: rgba(255, 250, 240, 0.6);
   --graph-edge-stroke: rgba(130, 108, 76, 0.38);
   --graph-badge-bg: rgba(252, 249, 242, 0.82);
-  --graph-t0-hi: #2dd4bf;
+  --graph-t0-hi: #148a80;
   --graph-t0-lo: #0a5851;
-  --graph-t1-hi: #fbbf24;
+  --graph-t1-hi: #ca6411;
   --graph-t1-lo: #8f3f0a;
-  --graph-t2-hi: #818cf8;
+  --graph-t2-hi: #4840ba;
   --graph-t2-lo: #2e2882;
-  --graph-t3-hi: #fb7185;
+  --graph-t3-hi: #d12a2a;
   --graph-t3-lo: #9f1239;
   --graph-nb-hi: #fffdf8;
-  --graph-nb-mid: #f6efe0;
-  --graph-nb-lo: #e9dec9;
+  --graph-nb-mid: #f8f2e6;
+  --graph-nb-lo: #efe6d5;
   --graph-rim-hi: #fffdf8;
-  --graph-rim-mid: rgba(68, 52, 28, 0.24);
-  --graph-rim-lo: rgba(255, 252, 244, 0.78);
-  --graph-dot: rgba(68, 52, 28, 0.09);
-  --graph-orb-shadow: drop-shadow(0 6px 12px rgba(68, 52, 28, 0.14)) drop-shadow(0 1px 3px rgba(68, 52, 28, 0.09));
-  --graph-target-shadow: drop-shadow(0 10px 18px rgba(68, 52, 28, 0.22)) drop-shadow(0 2px 5px rgba(68, 52, 28, 0.14));
+  --graph-rim-mid: rgba(68, 52, 28, 0.18);
+  --graph-rim-lo: rgba(68, 52, 28, 0.13);
+  --graph-dot: rgba(68, 52, 28, 0.07);
+  --graph-orb-shadow: drop-shadow(0 3px 8px rgba(68, 52, 28, 0.09)) drop-shadow(0 1px 2px rgba(68, 52, 28, 0.06));
+  --graph-target-shadow: drop-shadow(0 6px 14px rgba(68, 52, 28, 0.17)) drop-shadow(0 2px 4px rgba(68, 52, 28, 0.1));
   --surah-bar-empty: #e2d9c8;
 
   --pill-bg: rgba(252, 248, 238, 0.38);
@@ -266,23 +266,23 @@
   --graph-target-stroke: rgba(255, 255, 255, 0.32);
   --graph-edge-stroke: rgba(148, 179, 192, 0.34);
   --graph-badge-bg: rgba(20, 30, 37, 0.78);
-  --graph-t0-hi: #5eead4;
+  --graph-t0-hi: #1fc7b4;
   --graph-t0-lo: #0b5d56;
-  --graph-t1-hi: #fcd34d;
+  --graph-t1-hi: #f5ad27;
   --graph-t1-lo: #92400e;
-  --graph-t2-hi: #a5b4fc;
+  --graph-t2-hi: #8f99fa;
   --graph-t2-lo: #312e81;
-  --graph-t3-hi: #fda4af;
+  --graph-t3-hi: #f98686;
   --graph-t3-lo: #9f1239;
-  --graph-nb-hi: #2d3f4a;
-  --graph-nb-mid: #1a2730;
-  --graph-nb-lo: #111a21;
-  --graph-rim-hi: rgba(255, 255, 255, 0.45);
-  --graph-rim-mid: rgba(255, 255, 255, 0.16);
-  --graph-rim-lo: rgba(255, 255, 255, 0.28);
-  --graph-dot: rgba(255, 255, 255, 0.06);
-  --graph-orb-shadow: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.45)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.32));
-  --graph-target-shadow: drop-shadow(0 10px 22px rgba(20, 184, 166, 0.28)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.48));
+  --graph-nb-hi: #223039;
+  --graph-nb-mid: #1a262e;
+  --graph-nb-lo: #141e25;
+  --graph-rim-hi: rgba(255, 255, 255, 0.34);
+  --graph-rim-mid: rgba(255, 255, 255, 0.14);
+  --graph-rim-lo: rgba(255, 255, 255, 0.2);
+  --graph-dot: rgba(255, 255, 255, 0.05);
+  --graph-orb-shadow: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.34));
+  --graph-target-shadow: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.44));
   --surah-bar-empty: #223038;
 
   /* Liquid Glass optical tokens (Dark) */
@@ -1263,6 +1263,14 @@ summary:focus-visible,
   cursor: pointer;
 }
 
+.graph-edge-group {
+  transition: opacity 160ms ease;
+}
+
+.graph-edge-group.is-dimmed {
+  opacity: 0.15;
+}
+
 .graph-edge-line {
   stroke: var(--graph-edge-stroke);
   stroke-linecap: round;
@@ -1270,24 +1278,63 @@ summary:focus-visible,
   pointer-events: none;
 }
 
-.graph-edge-group:hover .graph-edge-line,
-.graph-edge-group.is-selected .graph-edge-line {
-  stroke: var(--primary);
-  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--primary) 50%, transparent));
+.graph-edge-group.is-from-t0 .graph-edge-line {
+  stroke: color-mix(in srgb, var(--primary) 34%, var(--graph-edge-stroke));
+}
+
+.graph-edge-group.is-from-t1 .graph-edge-line {
+  stroke: color-mix(in srgb, var(--secondary) 34%, var(--graph-edge-stroke));
+}
+
+.graph-edge-group.is-from-t2 .graph-edge-line {
+  stroke: color-mix(in srgb, var(--tertiary) 34%, var(--graph-edge-stroke));
+}
+
+.graph-edge-group.is-from-t3 .graph-edge-line {
+  stroke: color-mix(in srgb, var(--danger) 34%, var(--graph-edge-stroke));
 }
 
 .graph-edge-group.is-target-pair .graph-edge-line {
-  stroke: color-mix(in srgb, var(--secondary) 72%, transparent);
+  stroke: color-mix(in srgb, var(--secondary) 68%, transparent);
 }
 
+.graph-edge-group.is-related .graph-edge-line,
+.graph-edge-group:hover .graph-edge-line,
+.graph-edge-group.is-selected .graph-edge-line {
+  stroke: var(--primary);
+}
+
+.graph-edge-group.is-from-t1.is-related .graph-edge-line,
+.graph-edge-group.is-target-pair.is-related .graph-edge-line,
 .graph-edge-group.is-target-pair:hover .graph-edge-line,
 .graph-edge-group.is-target-pair.is-selected .graph-edge-line {
   stroke: var(--secondary);
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--secondary) 55%, transparent));
+}
+
+.graph-edge-group.is-from-t2.is-related .graph-edge-line {
+  stroke: var(--tertiary);
+}
+
+/* Show edge count badges only when focused/hovered/selected or on target pairs — eliminates center clutter */
+.graph-edge-badge-group {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+.graph-edge-group.is-target-pair .graph-edge-badge-group,
+.graph-edge-group.is-related .graph-edge-badge-group,
+.graph-edge-group.is-selected .graph-edge-badge-group,
+.graph-edge-group:hover .graph-edge-badge-group {
+  opacity: 1;
+}
+
+.graph-edge-group.is-dimmed .graph-edge-badge-group {
+  opacity: 0;
 }
 
 .graph-edge-badge {
-  filter: drop-shadow(0 2px 5px rgba(15, 23, 20, 0.14));
+  filter: drop-shadow(0 1px 3px rgba(15, 23, 20, 0.12));
   transition: stroke 160ms ease, fill 160ms ease;
 }
 
@@ -1298,7 +1345,7 @@ summary:focus-visible,
 
 .graph-edge-label {
   font-size: 11px;
-  fill: var(--text-muted);
+  fill: var(--text);
   font-weight: 600;
   pointer-events: none;
 }
@@ -1309,6 +1356,11 @@ summary:focus-visible,
 
 .graph-node {
   cursor: pointer;
+  transition: opacity 160ms ease;
+}
+
+.graph-node.is-dimmed {
+  opacity: 0.34;
 }
 
 .network-svg.is-interactive-move .graph-node {
@@ -1395,19 +1447,19 @@ summary:focus-visible,
 }
 
 .swatch {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   display: inline-block;
   box-shadow:
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.65),
-    0 1px 3px rgba(0, 0, 0, 0.2);
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
-.swatch-t0 { background: radial-gradient(circle at 32% 28%, var(--graph-t0-hi), var(--primary)); }
-.swatch-t1 { background: radial-gradient(circle at 32% 28%, var(--graph-t1-hi), var(--secondary)); }
-.swatch-t2 { background: radial-gradient(circle at 32% 28%, var(--graph-t2-hi), var(--tertiary)); }
-.swatch-nb { background: radial-gradient(circle at 32% 28%, var(--graph-nb-hi), var(--graph-nb-lo)); border: 1px solid var(--graph-rim-mid); }
+.swatch-t0 { background: var(--primary); }
+.swatch-t1 { background: var(--secondary); }
+.swatch-t2 { background: var(--tertiary); }
+.swatch-nb { background: var(--graph-nb-hi); border: 1.25px solid var(--graph-rim-mid); }
 
 /* Inspector & Verse Cards */
 .inspector-card {
