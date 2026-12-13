@@ -264,6 +264,16 @@ function renderNetworkInspector() {
       ? `<a class="crosscheck-link" href="${escapeHtml(buildRootCheckUrl(rootBwForCheck))}" target="_blank" rel="noopener">${escapeHtml(t("checkQacDict"))}</a>`
       : "";
 
+    const entryMap = getActiveEntryMap();
+    const neighborTargets = !n.isTarget
+      ? state.network.targetIds.map((tid) => entryMap.get(tid)).filter(Boolean)
+      : [];
+    const legendHtml =
+      neighborTargets.length > 0
+        ? `<span>${escapeHtml(t("greenLabel"))}: <strong>${escapeHtml(n.ar)}</strong></span>
+        <span>${escapeHtml(t("yellowLabel"))}: <strong>${neighborTargets.map((e) => escapeHtml(e.ar)).join(" · ")}</strong></span>`
+        : "";
+
     metaBox.innerHTML = `
       <div class="sel-header">
         <h3 class="sel-title">
@@ -277,6 +287,7 @@ function renderNetworkInspector() {
         <span>${t("totalCorpus", { count: n.count, verses: n.verseCount })}</span>
         <span>${t("matchingFilter", { verses: n.filteredVerseCount })}</span>
         <span>${escapeHtml(t("revSplitPct", { mec: mecPct, med: 100 - mecPct }))}</span>
+        ${legendHtml}
         ${qacLinkHtml}
       </div>
       <div class="forms-strip">${formsHtml}</div>
@@ -292,9 +303,24 @@ function renderNetworkInspector() {
     }
 
     const hl = getVerseHighlightSpans(state.versesById, n.verseIds, n.id, mode);
-    const idGloss = hasPrecomputedAlignment(state.verses, lang)
+    const secondaryHl =
+      neighborTargets.length > 0
+        ? getVerseHighlightSpans(state.versesById, n.verseIds, state.network.targetIds, mode)
+        : null;
+    const usePre = hasPrecomputedAlignment(state.verses, lang);
+    const idGloss = usePre
       ? []
       : inferIndonesianGlossesForTerm(state.verses, state.lexicon, n.id, mode, 3, lang);
+    const secondaryIdGloss =
+      !usePre && neighborTargets.length > 0
+        ? Array.from(
+            new Set(
+              state.network.targetIds.flatMap((tid) =>
+                inferIndonesianGlossesForTerm(state.verses, state.lexicon, tid, mode, 3, lang)
+              )
+            )
+          )
+        : null;
     renderVerseList(versesBox, {
       versesById: state.versesById,
       verseIds: n.verseIds,
@@ -303,7 +329,9 @@ function renderNetworkInspector() {
       title: t("versesContaining", { ar: n.ar }),
       subtitle: t("versesCount", { n: n.verseIds.length }),
       highlightMap: hl,
+      secondaryHighlightMap: secondaryHl,
       textHighlight: idGloss,
+      secondaryTextHighlight: secondaryIdGloss,
     });
     return;
   }

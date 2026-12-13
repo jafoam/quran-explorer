@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { getVerseHighlightSpans } from "../web/js/engine.js";
 import {
   collectAlignedSpans,
   hasPrecomputedAlignment,
@@ -50,4 +51,24 @@ test("hasPrecomputedAlignment checks id and en alignment arrays", () => {
   assert.equal(hasPrecomputedAlignment([{ al: [null, [0, 4]] }], "en"), false);
   assert.equal(hasPrecomputedAlignment([{ al: [null], alEn: [[0, 3]] }], "en"), true);
   assert.equal(hasPrecomputedAlignment([{}], "id"), false);
+});
+
+test("getVerseHighlightSpans accepts single or multiple term IDs for neighbor-target highlighting", () => {
+  const versesById = new Map([
+    [
+      430,
+      {
+        i: 430,
+        tk: [
+          [[8], 101, 501],
+          [[11], 135, 535],
+          [[12], 202, 602],
+        ],
+      },
+    ],
+  ]);
+  const primary = getVerseHighlightSpans(versesById, [430], 101, "root");
+  const secondary = getVerseHighlightSpans(versesById, [430], [135, 202], "root");
+  assert.deepEqual(primary.get(430), [8]);
+  assert.deepEqual(secondary.get(430), [11, 12]);
 });

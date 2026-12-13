@@ -392,13 +392,14 @@ export function suggestTermsFromIndonesian(verses, lexicon, query, mode = "root"
 
 export function getVerseHighlightSpans(versesById, verseIds, termId, mode = "root") {
   const tokenIdx = mode === "lemma" ? 2 : 1;
+  const termSet = Array.isArray(termId) ? new Set(termId) : null;
   const map = new Map();
   for (const vid of verseIds) {
     const v = versesById.get(vid);
     if (!v) continue;
     const indices = new Set();
     for (const tk of v.tk) {
-      if (tk[tokenIdx] === termId) {
+      if (termSet ? termSet.has(tk[tokenIdx]) : tk[tokenIdx] === termId) {
         for (const wi of tk[0]) indices.add(wi);
       }
     }
