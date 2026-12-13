@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  collectAlignedSpans,
+  hasPrecomputedAlignment,
+  highlightTranslationSpans,
+  renderArabicWords,
+} from "../web/js/verse-panel.js";
+
+test("collectAlignedSpans extracts valid spans and skips nulls", () => {
+  const alignArr = [null, [10, 15], null, [20, 30]];
+  assert.deepEqual(collectAlignedSpans(alignArr, new Set([0, 1, 3])), [
+    [10, 15],
+    [20, 30],
+  ]);
+  assert.deepEqual(collectAlignedSpans(alignArr, new Set([0, 2])), []);
+});
+
+test("highlightTranslationSpans marks primary, secondary, overlap, and escapes HTML", () => {
+  const txt = 'Hai "orang-orang" yang sabar & bersyukur!';
+  const html = highlightTranslationSpans(txt, [[23, 28]], [[31, 40]]);
+  assert.equal(
+    html,
+    'Hai &quot;orang-orang&quot; yang <mark class="id-hl-primary">sabar</mark> &amp; <mark class="id-hl-secondary">bersyukur</mark>!'
+  );
+
+  // Overlapping primary & secondary produces id-hl-both
+  const overlap = highlightTranslationSpans("Hari Pembalasan", [[0, 15]], [[5, 15]]);
+  assert.equal(
+    overlap,
+    '<mark class="id-hl-primary">Hari </mark><mark class="id-hl-both">Pembalasan</mark>'
+  );
+});
+
+test("renderArabicWords attaches WBW gloss tooltip attributes while preserving waqf marks", () => {
+  const html = renderArabicWords(
+    "ذَٰلِكَ ٱلْكِتَٰبُ ۛ فِيهِ",
+    new Set([1]),
+    null,
+    ["itu", "Kitab", "di dalamnya"]
+  );
+  assert.ok(html.includes("ۛ"), "waqf mark must be preserved");
+  assert.ok(html.includes('data-gloss="Kitab"'));
+  assert.ok(html.includes('title="Kitab"'));
+  assert.ok(html.includes('<span class="word-tok hl-primary"'));
+});
+
+test("hasPrecomputedAlignment checks id and en alignment arrays", () => {
+  assert.equal(hasPrecomputedAlignment([{ al: [null, [0, 4]] }], "id"), true);
+  assert.equal(hasPrecomputedAlignment([{ al: [null, [0, 4]] }], "en"), false);
+  assert.equal(hasPrecomputedAlignment([{ al: [null], alEn: [[0, 3]] }], "en"), true);
+  assert.equal(hasPrecomputedAlignment([{}], "id"), false);
+});

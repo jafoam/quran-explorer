@@ -9,7 +9,7 @@ import {
   searchVerses,
   suggestTermsFromIndonesian,
 } from "./engine.js";
-import { buildRootCheckUrl, buildVerseCheckLinks, escapeHtml, renderVerseList } from "./verse-panel.js";
+import { buildRootCheckUrl, buildVerseCheckLinks, escapeHtml, hasPrecomputedAlignment, renderVerseList } from "./verse-panel.js";
 import { createGlassSelect } from "./glass-select.js";
 import { getLang, localizeTopicName, t } from "./i18n.js";
 
@@ -409,7 +409,9 @@ export function initExplorerView(containerEl, state, { openInNetwork }) {
     } else {
       let idHighlight = res.matchedIndonesianTerms?.length ? res.matchedIndonesianTerms : local.query;
       if (activeRoot) {
-        idHighlight = inferIndonesianGlossesForTerm(state.verses, state.lexicon, activeRoot.id, "root", 3, lang);
+        idHighlight = hasPrecomputedAlignment(state.verses, lang)
+          ? []
+          : inferIndonesianGlossesForTerm(state.verses, state.lexicon, activeRoot.id, "root", 3, lang);
       }
       renderVerseList(resultsEl, {
         versesById: state.versesById,

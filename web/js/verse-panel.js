@@ -89,7 +89,71 @@ export function highlightIndonesianText(text, primaryQuery, secondaryQuery = nul
   return out;
 }
 
-export function renderArabicWords(arText, primarySet, secondarySet) {
+export function hasPrecomputedAlignment(verses, lang = "id") {
+  const sample = Array.isArray(verses) ? verses[0] : null;
+  if (!sample) return false;
+  return lang === "en" ? Array.isArray(sample.alEn) && sample.alEn.length > 0 : Array.isArray(sample.al) && sample.al.length > 0;
+}
+
+export function collectAlignedSpans(alignArray, wordIdxSet) {
+  if (!Array.isArray(alignArray) || !wordIdxSet || wordIdxSet.size === 0) return [];
+  const spans = [];
+  for (const idx of wordIdxSet) {
+    const sp = alignArray[idx];
+    if (Array.isArray(sp) && sp.length === 2 && Number.isInteger(sp[0]) && Number.isInteger(sp[1]) && sp[1] > sp[0]) {
+      spans.push([sp[0], sp[1]]);
+    }
+  }
+  return spans;
+}
+
+export function highlightTranslationSpans(text, primarySpans = [], secondarySpans = []) {
+  const raw = String(text ?? "");
+  const len = raw.length;
+  if (len === 0) return "";
+
+  const pNorm = (primarySpans || [])
+    .filter((s) => Array.isArray(s) && s.length === 2)
+    .map(([a, b]) => [Math.max(0, Math.min(len, a)), Math.max(0, Math.min(len, b))])
+    .filter(([a, b]) => b > a);
+  const sNorm = (secondarySpans || [])
+    .filter((s) => Array.isArray(s) && s.length === 2)
+    .map(([a, b]) => [Math.max(0, Math.min(len, a)), Math.max(0, Math.min(len, b))])
+    .filter(([a, b]) => b > a);
+
+  if (pNorm.length === 0 && sNorm.length === 0) return escapeHtml(raw);
+
+  // Build character-level bitmask (1 = primary, 2 = secondary, 3 = both)
+  const mask = new Uint8Array(len);
+  for (const [a, b] of pNorm) {
+    for (let i = a; i < b; i++) mask[i] |= 1;
+  }
+  for (const [a, b] of sNorm) {
+    for (let i = a; i < b; i++) mask[i] |= 2;
+  }
+
+  let out = "";
+  let pos = 0;
+  while (pos < len) {
+    const cur = mask[pos];
+    let end = pos + 1;
+    while (end < len && mask[end] === cur) end++;
+    const seg = escapeHtml(raw.slice(pos, end));
+    if (cur === 3) {
+      out += `<mark class="id-hl-both">${seg}</mark>`;
+    } else if (cur === 1) {
+      out += `<mark class="id-hl-primary">${seg}</mark>`;
+    } else if (cur === 2) {
+      out += `<mark class="id-hl-secondary">${seg}</mark>`;
+    } else {
+      out += seg;
+    }
+    pos = end;
+  }
+  return out;
+}
+
+export function renderArabicWords(arText, primarySet, secondarySet, wbwGlosses = null) {
   const tokens = String(arText ?? "").trim().split(/\s+/);
   let wordIdx = 0;
   return tokens
@@ -102,12 +166,37 @@ export function renderArabicWords(arText, primarySet, secondarySet) {
       const idx = wordIdx++;
       const p = primarySet && primarySet.has(idx);
       const s = secondarySet && secondarySet.has(idx);
-      if (p && s) return `<span class="word-tok hl-both">${safeTok}</span>`;
-      if (p) return `<span class="word-tok hl-primary">${safeTok}</span>`;
-      if (s) return `<span class="word-tok hl-secondary">${safeTok}</span>`;
+      const gloss = Array.isArray(wbwGlosses) ? String(wbwGlosses[idx] || "").trim() : "";
+      const glossAttr = gloss ? ` title="${escapeHtml(gloss)}" data-gloss="${escapeHtml(gloss)}" tabindex="0"` : "";
+      if (p && s) return `<span class="word-tok hl-both"${glossAttr}>${safeTok}</span>`;
+      if (p) return `<span class="word-tok hl-primary"${glossAttr}>${safeTok}</span>`;
+      if (s) return `<span class="word-tok hl-secondary"${glossAttr}>${safeTok}</span>`;
       return safeTok;
     })
     .join(" ");
+}
+
+function buildWbwGlossRow(arWords, wbwGlosses, primarySet, secondarySet) {
+  if (!Array.isArray(wbwGlosses) || !Array.isArray(arWords)) return "";
+  const seen = new Set();
+  const chips = [];
+  const allIndices = new Set([...(primarySet || []), ...(secondarySet || [])]);
+  const sorted = Array.from(allIndices).sort((a, b) => a - b);
+  for (const idx of sorted) {
+    const ar = arWords[idx];
+    const gloss = String(wbwGlosses[idx] || "").trim();
+    if (!ar || !gloss) continue;
+    const isP = Boolean(primarySet && primarySet.has(idx));
+    const isS = Boolean(secondarySet && secondarySet.has(idx));
+    const cls = isP && isS ? "wbw-both" : isP ? "wbw-primary" : "wbw-secondary";
+    const dedupKey = `${cls}:${ar}:${gloss}`;
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
+    chips.push(
+      `<span class="wbw-chip ${cls}"><span class="wbw-ar" dir="rtl" lang="ar">${escapeHtml(ar)}</span><span class="wbw-sep">·</span><span class="wbw-tr">${escapeHtml(gloss)}</span></span>`
+    );
+  }
+  return chips.length > 0 ? `<div class="wbw-gloss-row">${chips.join("")}</div>` : "";
 }
 
 export function renderVerseList(containerEl, opts) {
@@ -195,7 +284,24 @@ export function renderVerseList(containerEl, opts) {
         )
         .join(`<span class="crosscheck-sep">·</span>`);
 
-      const translationText = getLang() === "en" && v.en ? v.en : v.id;
+      const isEn = getLang() === "en" && Boolean(v.en);
+      const translationText = isEn ? v.en : v.id;
+      const wbwArr = isEn ? v.wbEn : v.wb;
+      const alignArr = isEn ? v.alEn : v.al;
+
+      const hasArabicHighlights = Boolean((primarySet && primarySet.size > 0) || (secondarySet && secondarySet.size > 0));
+      let translationHtml;
+      if (hasArabicHighlights && Array.isArray(alignArr) && alignArr.length > 0) {
+        const primarySpans = collectAlignedSpans(alignArr, primarySet);
+        const secondarySpans = collectAlignedSpans(alignArr, secondarySet);
+        translationHtml = highlightTranslationSpans(translationText, primarySpans, secondarySpans);
+      } else {
+        translationHtml = highlightIndonesianText(translationText, textHighlight, secondaryTextHighlight);
+      }
+
+      const wbwRowHtml = hasArabicHighlights
+        ? buildWbwGlossRow(v.aw, wbwArr, primarySet, secondarySet)
+        : "";
 
       card.innerHTML = `
         <div class="verse-meta">
@@ -206,8 +312,9 @@ export function renderVerseList(containerEl, opts) {
           </div>
         </div>
         ${reasonHtml}
-        <p class="ar-text" dir="rtl" lang="ar">${renderArabicWords(v.ar || v.aw.join(" "), primarySet, secondarySet)}<span class="ayah-end" aria-hidden="true">﴿${toArabicDigits(v.a)}﴾</span></p>
-        <p class="id-text">${highlightIndonesianText(translationText, textHighlight, secondaryTextHighlight)}</p>
+        <p class="ar-text" dir="rtl" lang="ar">${renderArabicWords(v.ar || v.aw.join(" "), primarySet, secondarySet, wbwArr)}<span class="ayah-end" aria-hidden="true">﴿${toArabicDigits(v.a)}﴾</span></p>
+        ${wbwRowHtml}
+        <p class="id-text">${translationHtml}</p>
         ${topicsHtml}
         <div class="crosscheck-row">
           <span>${escapeHtml(t("sourceVerification"))}</span>

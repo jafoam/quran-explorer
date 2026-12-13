@@ -1688,6 +1688,62 @@ summary:focus-visible,
   border-radius: 4px;
 }
 
+.id-text mark.id-hl-both {
+  background: var(--hl-both-bg);
+  color: var(--hl-both-ink);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+.wbw-gloss-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.wbw-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  border: 1px solid var(--border-subtle);
+}
+
+.wbw-chip.wbw-primary {
+  background: var(--hl-primary-bg);
+  color: var(--hl-primary-ink);
+  border-color: transparent;
+}
+
+.wbw-chip.wbw-secondary {
+  background: var(--hl-secondary-bg);
+  color: var(--hl-secondary-ink);
+  border-color: transparent;
+}
+
+.wbw-chip.wbw-both {
+  background: var(--hl-both-bg);
+  color: var(--hl-both-ink);
+  border-color: transparent;
+}
+
+.wbw-ar {
+  font-family: var(--font-ar);
+  font-size: 0.96rem;
+}
+
+.wbw-sep {
+  opacity: 0.55;
+}
+
+.wbw-tr {
+  font-weight: 500;
+}
+
 .topic-row {
   display: flex;
   flex-wrap: wrap;

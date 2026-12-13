@@ -9,7 +9,7 @@ import {
   inferIndonesianGlossesForTerm,
   suggestTermsFromIndonesian,
 } from "./engine.js";
-import { buildRootCheckUrl, escapeHtml, renderVerseList } from "./verse-panel.js";
+import { buildRootCheckUrl, escapeHtml, hasPrecomputedAlignment, renderVerseList } from "./verse-panel.js";
 import { getLang, localizeReason, localizeStudy, t } from "./i18n.js";
 
 function buildHighlightAndReasonMaps(tokenRows, hasReason = false) {
@@ -362,7 +362,10 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
     }
 
     const { verseIds, highlightMap, reasonMap } = buildHighlightAndReasonMaps(tokenRows, hasReason);
-    const idGloss = inferIndonesianGlossesForTerm(state.verses, state.lexicon, activeTerm.root_id, "root", 3, getLang());
+    const curLang = getLang();
+    const idGloss = hasPrecomputedAlignment(state.verses, curLang)
+      ? []
+      : inferIndonesianGlossesForTerm(state.verses, state.lexicon, activeTerm.root_id, "root", 3, curLang);
     renderVerseList(auditBox, {
       versesById: state.versesById,
       verseIds,
@@ -564,8 +567,9 @@ export function initMiraclesView(containerEl, state, { openInNetwork }) {
 
     const versesBox = body.querySelector("#cmp-verses");
     const lang = getLang();
-    const idGlossA = inferIndonesianGlossesForTerm(state.verses, state.lexicon, local.compareIdA, local.compareMode, 3, lang);
-    const idGlossB = inferIndonesianGlossesForTerm(state.verses, state.lexicon, local.compareIdB, local.compareMode, 3, lang);
+    const usePre = hasPrecomputedAlignment(state.verses, lang);
+    const idGlossA = usePre ? [] : inferIndonesianGlossesForTerm(state.verses, state.lexicon, local.compareIdA, local.compareMode, 3, lang);
+    const idGlossB = usePre ? [] : inferIndonesianGlossesForTerm(state.verses, state.lexicon, local.compareIdB, local.compareMode, 3, lang);
     if (local.compareSlice === "shared") {
       const hlA = getVerseHighlightSpans(state.versesById, cmp.sharedVerseIds, local.compareIdA, local.compareMode);
       const hlB = getVerseHighlightSpans(state.versesById, cmp.sharedVerseIds, local.compareIdB, local.compareMode);

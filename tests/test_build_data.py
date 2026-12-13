@@ -6,7 +6,9 @@ from scripts.build_data import build_all
 
 def test_build_all_generates_valid_bundles(tmp_path):
     outputs = build_all(Path("data/raw"), tmp_path)
-    assert set(outputs.keys()) == {"meta", "lexicon", "verses", "verses_en", "miracles", "font_hafs"}
+    assert {"meta", "lexicon", "verses", "verses_en", "miracles", "font_hafs"}.issubset(
+        set(outputs.keys())
+    )
     assert outputs["font_hafs"].name == "UthmanicHafs.woff2"
     assert outputs["font_hafs"].stat().st_size == 87760
     meta = json.loads(outputs["meta"].read_text(encoding="utf-8"))

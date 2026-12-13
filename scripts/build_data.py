@@ -29,6 +29,11 @@ from scripts.qac_parser import (
     buckwalter_to_latin,
     parse_qac_morphology,
 )
+from scripts.wbw_align import (
+    align_glosses_to_translation,
+    align_wbw_to_uthmani,
+    ensure_wbw_data,
+)
 
 # Structural high-frequency roots toggled off by default in Word Network to reveal thematic links
 ULTRA_COMMON_ROOTS = frozenset({"Alh", "qwl", "kwn", "rbb", "Aty", "jEl", "rAy", "swy", "$yA"})
@@ -80,6 +85,11 @@ ATTRIBUTIONS = [
         "name": "Font Mushaf Utsmani — KFGQPC Uthmanic Script HAFS (King Fahd Glorious Quran Printing Complex)",
         "url": "https://fonts.qurancomplex.gov.sa/",
         "license": "KFGQPC Uthmanic Script License (verbatim display)",
+    },
+    {
+        "name": "Terjemahan Perkata (Word-by-Word) — Quran.com / Quran Foundation API v4",
+        "url": "https://quran.com/",
+        "license": "Quran Foundation Open Data",
     },
 ]
 
@@ -157,7 +167,9 @@ def _write_json(path: Path, payload: Any) -> Path:
     return path
 
 
-def build_all(raw_dir: Path, out_dir: Path) -> dict[str, Path]:
+def build_all(
+    raw_dir: Path, out_dir: Path, allow_wbw_download: bool = True
+) -> dict[str, Path]:
     """Run full validation and emit meta.json, lexicon.json, verses.json, miracles.json."""
     out_dir.mkdir(parents=True, exist_ok=True)
     verses_base, surahs_meta, topics_meta = load_raw_corpus(raw_dir)
@@ -285,10 +297,12 @@ def build_all(raw_dir: Path, out_dir: Path) -> dict[str, Path]:
             }
         )
 
-    # 3. Build compact verses payload (no English text)
+    # 3. Build compact verses payload (no English text) + Indonesian WBW alignment
+    wbw_id = ensure_wbw_data(raw_dir, "id", allow_download=allow_wbw_download)
     verses_out: list[dict[str, Any]] = []
     for v in verses_base:
         key = (v["surah"], v["ayah"])
+        vkey = f"{v['surah']}:{v['ayah']}"
         qac_words = by_ayah[key]
         spans = spans_by_ayah[key]
         tokens_compact: list[list[Any]] = []
@@ -299,22 +313,26 @@ def build_all(raw_dir: Path, out_dir: Path) -> dict[str, Path]:
             lid = lemma_id_by_bw.get(w["lemma_bw"], -1) if w["lemma_bw"] else -1
             tokens_compact.append([span, rid, lid])
 
-        verses_out.append(
-            {
-                "i": v["id"],
-                "s": v["surah"],
-                "a": v["ayah"],
-                "j": v["juz"],
-                "r": "M" if v["revelation"] == "Meccan" else "D",
-                "ar": v["ar"],
-                "aw": v["ar_words"],
-                "awp": _align_simple_to_uthmani(v["ar_simple"], v["ar_words"]),
-                "ap": v["ar_plain"],
-                "id": v["id_text"],
-                "tp": v["topics"],
-                "tk": tokens_compact,
-            }
-        )
+        verse_obj: dict[str, Any] = {
+            "i": v["id"],
+            "s": v["surah"],
+            "a": v["ayah"],
+            "j": v["juz"],
+            "r": "M" if v["revelation"] == "Meccan" else "D",
+            "ar": v["ar"],
+            "aw": v["ar_words"],
+            "awp": _align_simple_to_uthmani(v["ar_simple"], v["ar_words"]),
+            "ap": v["ar_plain"],
+            "id": v["id_text"],
+            "tp": v["topics"],
+            "tk": tokens_compact,
+        }
+        if wbw_id and vkey in wbw_id:
+            wb_id = align_wbw_to_uthmani(wbw_id[vkey], v["ar_words"])
+            al_id = align_glosses_to_translation(wb_id, v["id_text"], lang="id")
+            verse_obj["wb"] = wb_id
+            verse_obj["al"] = al_id
+        verses_out.append(verse_obj)
 
     # 4. Evaluate 3-layer miracles catalog & validate strict invariants
     miracles_out = evaluate_miracle_studies(verses_base, by_ayah, spans_by_ayah)
@@ -376,7 +394,19 @@ def build_all(raw_dir: Path, out_dir: Path) -> dict[str, Path]:
                 en_by_id[int(row["ayah_no_quran"])] = (row.get("ayah_en") or "").strip()
     verses_en_out = [en_by_id.get(v["id"], "") for v in verses_base]
 
-    return {
+    wbw_en = ensure_wbw_data(raw_dir, "en", allow_download=allow_wbw_download)
+    verses_wbw_en_out: list[dict[str, Any]] = []
+    if wbw_en:
+        for v, en_txt in zip(verses_base, verses_en_out):
+            vkey = f"{v['surah']}:{v['ayah']}"
+            if vkey in wbw_en:
+                wb_e = align_wbw_to_uthmani(wbw_en[vkey], v["ar_words"])
+                al_e = align_glosses_to_translation(wb_e, en_txt, lang="en")
+                verses_wbw_en_out.append({"w": wb_e, "a": al_e})
+            else:
+                verses_wbw_en_out.append({"w": [], "a": []})
+
+    outputs = {
         "meta": _write_json(out_dir / "meta.json", meta_out),
         "lexicon": _write_json(out_dir / "lexicon.json", {"roots": lex_roots, "lemmas": lex_lemmas}),
         "verses": _write_json(out_dir / "verses.json", verses_out),
@@ -384,6 +414,9 @@ def build_all(raw_dir: Path, out_dir: Path) -> dict[str, Path]:
         "miracles": _write_json(out_dir / "miracles.json", miracles_out),
         "font_hafs": hafs_dst,
     }
+    if verses_wbw_en_out:
+        outputs["verses_wbw_en"] = _write_json(out_dir / "verses-wbw-en.json", verses_wbw_en_out)
+    return outputs
 
 
 if __name__ == "__main__":

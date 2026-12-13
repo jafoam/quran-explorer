@@ -23,7 +23,7 @@ import {
 } from "./i18n.js";
 import { initMiraclesView } from "./miracles-view.js";
 import { initExplorerView } from "./explorer-view.js";
-import { buildRootCheckUrl, escapeHtml, renderVerseList } from "./verse-panel.js";
+import { buildRootCheckUrl, escapeHtml, hasPrecomputedAlignment, renderVerseList } from "./verse-panel.js";
 
 function setupThemeSwitcher() {
   const buttons = document.querySelectorAll("[data-theme-choice]");
@@ -127,15 +127,24 @@ function renderTargetChips() {
 function ensureEnglishVersesLoaded() {
   if (state.enVersesLoaded || !state.verses) return Promise.resolve();
   if (!state.enVersesPromise) {
-    state.enVersesPromise = fetch("data/verses-en.json")
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
-      .then((enList) => {
+    const enReq = fetch("data/verses-en.json").then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    });
+    const wbwReq = fetch("data/verses-wbw-en.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    state.enVersesPromise = Promise.all([enReq, wbwReq])
+      .then(([enList, wbwList]) => {
         for (const v of state.verses) {
-          const txt = enList[v.i - 1];
+          const idx = v.i - 1;
+          const txt = enList[idx];
           if (txt) v.en = txt;
+          const wbw = wbwList?.[idx];
+          if (wbw) {
+            if (Array.isArray(wbw.w)) v.wbEn = wbw.w;
+            if (Array.isArray(wbw.a)) v.alEn = wbw.a;
+          }
         }
         state.enVersesLoaded = true;
       })
@@ -283,7 +292,9 @@ function renderNetworkInspector() {
     }
 
     const hl = getVerseHighlightSpans(state.versesById, n.verseIds, n.id, mode);
-    const idGloss = inferIndonesianGlossesForTerm(state.verses, state.lexicon, n.id, mode, 3, lang);
+    const idGloss = hasPrecomputedAlignment(state.verses, lang)
+      ? []
+      : inferIndonesianGlossesForTerm(state.verses, state.lexicon, n.id, mode, 3, lang);
     renderVerseList(versesBox, {
       versesById: state.versesById,
       verseIds: n.verseIds,
@@ -320,8 +331,9 @@ function renderNetworkInspector() {
 
     const hlA = getVerseHighlightSpans(state.versesById, e.verseIds, e.source, mode);
     const hlB = getVerseHighlightSpans(state.versesById, e.verseIds, e.target, mode);
-    const idGlossA = inferIndonesianGlossesForTerm(state.verses, state.lexicon, e.source, mode, 3, lang);
-    const idGlossB = inferIndonesianGlossesForTerm(state.verses, state.lexicon, e.target, mode, 3, lang);
+    const usePre = hasPrecomputedAlignment(state.verses, lang);
+    const idGlossA = usePre ? [] : inferIndonesianGlossesForTerm(state.verses, state.lexicon, e.source, mode, 3, lang);
+    const idGlossB = usePre ? [] : inferIndonesianGlossesForTerm(state.verses, state.lexicon, e.target, mode, 3, lang);
     renderVerseList(versesBox, {
       versesById: state.versesById,
       verseIds: e.verseIds,
