@@ -42,6 +42,8 @@ export function buildRootCheckUrl(rootBw) {
 
 export function escapeHtml(str) {
   return String(str ?? "")
+    // KFGQPC Uthmanic Hafs v0.18 maps U+06DF to a wide placeholder glyph; U+06E0 renders the proper zero-width small circle.
+    .replace(/\u06DF/g, "\u06E0")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")

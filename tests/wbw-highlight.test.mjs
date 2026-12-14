@@ -72,3 +72,9 @@ test("getVerseHighlightSpans accepts single or multiple term IDs for neighbor-ta
   assert.deepEqual(primary.get(430), [8]);
   assert.deepEqual(secondary.get(430), [11, 12]);
 });
+
+test("renderArabicWords remaps U+06DF to U+06E0 for KFGQPC Uthmanic Hafs v0.18 compatibility", () => {
+  const html = renderArabicWords("كَذَّبُوا\u06DF بِـَٔايَٰتِنَا", new Set([0]), null, ["mereka mendustakan", "terhadap ayat-ayat Kami"]);
+  assert.ok(!html.includes("\u06DF"), "U+06DF must not remain in rendered HTML");
+  assert.ok(html.includes("\u06E0"), "U+06E0 must replace U+06DF");
+});
